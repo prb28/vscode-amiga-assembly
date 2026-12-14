@@ -30,6 +30,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       COPPERLINE_VERSION: 1.2.0
+      WINUAE6_VERSION: 6.1.0
+      WINUAE6_APPIMAGE_SHA256: a549c49e8f6dc3a0b83aab6fd34ae2a1b2b2cd4418fde782df285a624c3012b6
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
@@ -78,6 +80,20 @@ jobs:
           echo "COPPERLINE_INTEGRATION=1" >> $GITHUB_ENV
           echo "COPPERLINE_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
           echo "COPPERLINE_CTL=$PWD/$tools/copperline-ctl" >> $GITHUB_ENV
+      # Official WinUAE, debugged with its GDB server: it needs no Kickstart (built-in AROS ROM)
+      - name: Install WinUAE 6.1 (Linux)
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}
+        run: |
+          appimage=WinUAE-$WINUAE6_VERSION-x86_64.AppImage
+          curl -fsSLO https://github.com/reinauer/WinUAE/releases/download/WinUAE-v$WINUAE6_VERSION/$appimage
+          echo "$WINUAE6_APPIMAGE_SHA256  $appimage" | sha256sum -c -
+          # Extract the AppImage instead of mounting it: the runner has no FUSE
+          chmod +x $appimage
+          mkdir winuae6
+          cd winuae6
+          ../$appimage --appimage-extract > /dev/null
+          echo "WINUAE6_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
       - name: Grammar tests
         run: npm run test:grammar
       - name: xvfb test
