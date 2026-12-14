@@ -1242,7 +1242,7 @@
 		"test-compile": "tsc -p ./ && npm run webpack",
 		"lint": "eslint -f json src --ext ts > lint-report.json",
 		"test": "node ./out/test/runTest.js",
-		"test:grammar": "vscode-tmgrammar-test \"test_files/grammar/*.s\"",
+		"test:grammar": "node -r ./scripts/build/globDefaultExport.js node_modules/vscode-tmgrammar-test/dist/unit.js \"test_files/grammar/*.s\"",
 		"package": "vsce package",
 		"publish": "vsce publish"
 	},
@@ -1254,7 +1254,6 @@
 		"@types/mocha": "^10.0.10",
 		"@types/node": "^24",
 		"@types/sinon": "^22.0.0",
-		"@types/temp": "^0.9.4",
 		"@types/unzipper": "^0.10.11",
 		"@types/vscode": "^1.95.0",
 		"@typescript-eslint/eslint-plugin": "^8.70.1",
@@ -1271,7 +1270,6 @@
 		"globals": "^16.4.0",
 		"mocha": "^12.0.2",
 		"sinon": "^22.1.0",
-		"temp": "^0.9.4",
 		"ts-loader": "^9.6.2",
 		"tty": "^1.0.1",
 		"typescript": "^5.9.3",
@@ -1283,7 +1281,7 @@
 		"@vscode/debugadapter": "^1.68.0",
 		"@vscode/debugprotocol": "^1.68.0",
 		"glob": "^14.0.2",
-		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.2/uae-dap-1.2.0-winuae6.2.tgz",
+		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.3/uae-dap-1.2.0-winuae6.3.tgz",
 		"winston": "^3.19.0",
 		"winston-transport": "^4.9.0"
 	},
@@ -1294,6 +1292,9 @@
 		"mocha": {
 			"glob": "^14.0.2",
 			"minimatch": "^11.0.1"
+		},
+		"vscode-tmgrammar-test": {
+			"glob": "^14.0.6"
 		}
 	}
 }

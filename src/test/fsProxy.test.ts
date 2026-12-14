@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import * as chai from 'chai';
 import { Uri, FileType } from 'vscode';
-import * as temp from 'temp';
+import * as temp from './temp';
 import * as path from 'path';
 import * as chaiAsPromised from 'chai-as-promised';
 import { FileProxy } from "../fsProxy";

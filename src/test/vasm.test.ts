@@ -2,7 +2,7 @@ import { expect } from "chai";
 import * as vscode from "vscode";
 import * as Path from "path";
 import * as fs from "fs";
-import * as temp from "temp";
+import * as temp from './temp';
 import {
   capture,
   spy,
