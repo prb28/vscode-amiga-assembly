@@ -13,7 +13,7 @@ Visit the [WIKI](https://github.com/prb28/vscode-amiga-assembly/wiki) pages to d
 
 The official [WinUAE](https://www.winuae.net/) 6.1 or later (Windows, Linux x64, macOS Apple Silicon) is available by selecting
 `emulatorType: "winuae6"` and setting the path of WinUAE in `emulatorBin`. The bundled WinUAE (`emulatorType: "winuae"`, Windows only)
-is still available.
+is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubuntu 24.04) and the `libopengl0` package.
 
 ### Breaking changes
 - see [Breaking changes](https://github.com/prb28/vscode-amiga-assembly/wiki/Breaking-Changes) for more details

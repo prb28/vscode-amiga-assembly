@@ -37,7 +37,7 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       - name: Setup xvfb (Linux)
-        run: sudo apt-get update; sudo apt-get install -y xvfb libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxcb-xfixes0 libopenal-dev libalut-dev libsdl2-2.0-0 libpng-dev mpeg2dec libmpeg2-4 libmpeg2-4-dev libsdl2-dev libsdl2-ttf-2.0-0 libopenal-dev libopenal-data libopenal1
+        run: sudo apt-get update; sudo apt-get install -y xvfb libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxcb-xfixes0 libopenal-dev libalut-dev libsdl2-2.0-0 libpng-dev mpeg2dec libmpeg2-4 libmpeg2-4-dev libsdl2-dev libsdl2-ttf-2.0-0 libopenal-dev libopenal-data libopenal1 libopengl0
         if: runner.os == 'Linux'
       - name: Checkout
         uses: actions/checkout@v5
@@ -100,7 +100,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           ldd "$(dirname "$WINUAE6_BIN")/usr/bin/winuae" | grep "not found" || true
-          # Still running after 10 seconds: 124
+          # 124: it was still running after 10 seconds
           code=0
           xvfb-run --auto-servernum timeout 10 "$WINUAE6_BIN" -s use_gui=no -s quickstart=a500,1 -s debugging_features=gdbserver -s gdb_port=2345 || code=$?
           echo "Exit code: $code"
