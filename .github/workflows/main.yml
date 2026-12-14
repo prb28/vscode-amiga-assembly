@@ -32,6 +32,7 @@ jobs:
       COPPERLINE_VERSION: 1.2.0
       WINUAE6_VERSION: 6.1.0
       WINUAE6_APPIMAGE_SHA256: a549c49e8f6dc3a0b83aab6fd34ae2a1b2b2cd4418fde782df285a624c3012b6
+      WINUAE6_DMG_SHA256: 26d85b0d2e9e6b92bd7b3180ee038d9f23f699588eeb8649cb4c13258fb13ded
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
@@ -94,6 +95,18 @@ jobs:
           cd winuae6
           ../$appimage --appimage-extract > /dev/null
           echo "WINUAE6_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
+      - name: Install WinUAE 6.1 (macOS)
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}
+        run: |
+          dmg=WinUAE-$WINUAE6_VERSION.dmg
+          curl -fsSLO https://github.com/reinauer/WinUAE/releases/download/WinUAE-v$WINUAE6_VERSION/$dmg
+          echo "$WINUAE6_DMG_SHA256  $dmg" | shasum -a 256 -c -
+          mkdir winuae6 winuae6-dmg
+          hdiutil attach $dmg -nobrowse -readonly -mountpoint "$PWD/winuae6-dmg"
+          cp -R winuae6-dmg/*.app winuae6/
+          hdiutil detach "$PWD/winuae6-dmg"
+          echo "WINUAE6_BIN=$(ls -d "$PWD"/winuae6/*.app)" >> $GITHUB_ENV
       - name: Grammar tests
         run: npm run test:grammar
       - name: xvfb test
