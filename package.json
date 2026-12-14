@@ -353,14 +353,15 @@
 								"enum": [
 									"fs-uae",
 									"winuae",
+									"winuae6",
 									"copperline"
 								],
-								"description": "Emulator program type",
+								"description": "Emulator program type. fs-uae, winuae: bundled versions; winuae6: the official WinUAE 6.1 or later, set emulatorBin; copperline: Copperline",
 								"default": "fs-uae"
 							},
 							"emulatorBin": {
 								"type": "string",
-								"description": "Path of emulator executable (UAE: use bundled version; Copperline: path of copperline, copperline-ctl is looked up beside it, or both on PATH)"
+								"description": "Path of emulator executable (fs-uae, winuae: use bundled version; winuae6: required, path of WinUAE 6.1 or later; Copperline: path of copperline, copperline-ctl is looked up beside it, or both on PATH)"
 							},
 							"emulatorArgs": {
 								"type": "array",
@@ -546,6 +547,7 @@
 								"enum": [
 									"fs-uae",
 									"winuae",
+									"winuae6",
 									"copperline"
 								]
 							},
@@ -712,6 +714,25 @@
 							"program": "^\"\\${workspaceFolder\\}/uae/dh0/myprogram\"",
 							"remoteProgram": "SYS:myprogram",
 							"emulatorType": "winuae",
+							"emulatorArgs": [
+								"-s",
+								"^\"filesystem=rw,dh0:\\${workspaceFolder\\}/uae/dh0\""
+							],
+							"preLaunchTask": "amigaassembly: build"
+						}
+					},
+					{
+						"label": "Amiga-Assembly: WinUAE 6.1 Debug",
+						"description": "A new configuration for debugging a program in the official WinUAE 6.1 or later (Windows, Linux, macOS).",
+						"body": {
+							"type": "amiga-assembly",
+							"request": "launch",
+							"name": "WinUAE 6.1 Debug",
+							"stopOnEntry": false,
+							"program": "^\"\\${workspaceFolder\\}/uae/dh0/myprogram\"",
+							"remoteProgram": "SYS:myprogram",
+							"emulatorType": "winuae6",
+							"emulatorBin": "${1:path of WinUAE 6.1 or later}",
 							"emulatorArgs": [
 								"-s",
 								"^\"filesystem=rw,dh0:\\${workspaceFolder\\}/uae/dh0\""
@@ -1262,7 +1283,7 @@
 		"@vscode/debugadapter": "^1.68.0",
 		"@vscode/debugprotocol": "^1.68.0",
 		"glob": "^14.0.2",
-		"uae-dap": "^1.1.5",
+		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.1/uae-dap-1.2.0-winuae6.1.tgz",
 		"winston": "^3.19.0",
 		"winston-transport": "^4.9.0"
 	},

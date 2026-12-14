@@ -30,6 +30,7 @@ import { DataBreakpointSizesStorage } from './breakpointStorage';
 import { NumberFormat, VariableDisplayFormatRequest } from 'uae-dap';
 import { createBltconHelperPanel } from './bltconHelper';
 import { CopperlineConfigurationProvider, CopperlineDebugAdapterTrackerFactory, checkCopperlineAdapterExists, createCopperlineDebugAdapter } from './copperlineDebug';
+import { createWinUae6DebugAdapter, WinUae6ConfigurationProvider } from './winuae6Debug';
 
 // Setting all the globals values
 export const AMIGA_ASM_MODE: vscode.DocumentFilter = { language: 'm68k' };
@@ -545,7 +546,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
     // Universal:
     context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('amiga-assembly', new AmigaAssemblyConfigurationProvider()));
     context.subscriptions.push(vscode.debug.registerDebugAdapterDescriptorFactory('amiga-assembly', new InlineDebugAdapterFactory()));
-    // Copperline's external adapter does not fill the DISASSEMBLED MEMORY view itself
+    // The external adapters (Copperline, WinUAE 6.1) do not fill the DISASSEMBLED MEMORY view themselves
     context.subscriptions.push(vscode.debug.registerDebugAdapterTrackerFactory('amiga-assembly', new CopperlineDebugAdapterTrackerFactory()));
     // Deprecated:
     context.subscriptions.push(vscode.debug.registerDebugConfigurationProvider('fs-uae', new FsUAEConfigurationProvider()));
@@ -661,6 +662,7 @@ class FsUAEConfigurationProvider implements vscode.DebugConfigurationProvider {
 
 export class AmigaAssemblyConfigurationProvider implements vscode.DebugConfigurationProvider {
     private copperlineProvider = new CopperlineConfigurationProvider();
+    private winUae6Provider = new WinUae6ConfigurationProvider();
 
     provideDebugConfigurations(_folder?: vscode.WorkspaceFolder): vscode.ProviderResult<vscode.DebugConfiguration[]> {
         return [
@@ -731,7 +733,7 @@ export class AmigaAssemblyConfigurationProvider implements vscode.DebugConfigura
         if (config.emulatorType === 'copperline') {
             return this.copperlineProvider.resolveDebugConfigurationWithSubstitutedVariables(folder, config);
         }
-        return config;
+        return this.winUae6Provider.resolveDebugConfigurationWithSubstitutedVariables(folder, config);
     }
 }
 
@@ -741,6 +743,9 @@ export class InlineDebugAdapterFactory implements vscode.DebugAdapterDescriptorF
             const adapter = createCopperlineDebugAdapter(session.configuration);
             checkCopperlineAdapterExists(adapter);
             return adapter;
+        }
+        if (session.type === 'amiga-assembly' && session.configuration.emulatorType === 'winuae6') {
+            return createWinUae6DebugAdapter();
         }
         return new vscode.DebugAdapterInlineImplementation(new DebugSession());
     }

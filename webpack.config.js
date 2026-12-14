@@ -10,11 +10,15 @@ const CopyPlugin = require('copy-webpack-plugin');
 const config = {
     target: 'node', // vscode extensions run in webworker context for VS Code web 📖 -> https://webpack.js.org/configuration/target/#target
 
-    entry: './src/extension.ts', // the entry point of this extension, 📖 -> https://webpack.js.org/configuration/entry-context/
+    entry: {
+        extension: './src/extension.ts',
+        // the uae-dap adapter, run in its own process for WinUAE 6.1 (src/winuae6Debug.ts)
+        uaeDapAdapter: 'uae-dap/out/src/debugAdapter.js',
+    }, // the entry points of this extension, 📖 -> https://webpack.js.org/configuration/entry-context/
     output: {
         // the bundle is stored in the 'dist' folder (check package.json), 📖 -> https://webpack.js.org/configuration/output/
         path: path.resolve(__dirname, 'dist'),
-        filename: 'extension.js',
+        filename: '[name].js',
         libraryTarget: 'commonjs2',
         devtoolModuleFilenameTemplate: '../[resource-path]',
     },

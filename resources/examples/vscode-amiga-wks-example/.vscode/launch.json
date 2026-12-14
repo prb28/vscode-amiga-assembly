@@ -18,6 +18,22 @@
         {
             "type": "amiga-assembly",
             "request": "launch",
+            "name": "WinUAE 6.1 Debug",
+            "stopOnEntry": true,
+            "program": "${workspaceFolder}/uae/dh0/gencop",
+            "remoteProgram": "SYS:gencop",
+            "emulatorType": "winuae6",
+            // Path of the official WinUAE 6.1 or later: https://www.winuae.net
+            "emulatorBin": "${workspaceFolder}/emulator/winuae/winuae64.exe",
+            "emulatorArgs": [
+                "-s",
+                "filesystem=rw,dh0:${workspaceFolder}/uae/dh0",
+            ],
+            "preLaunchTask": "amigaassembly: build"
+        },
+        {
+            "type": "amiga-assembly",
+            "request": "launch",
             "name": "FS-UAE Debug",
             "stopOnEntry": true,
             "program": "${workspaceFolder}/uae/dh0/gencop",

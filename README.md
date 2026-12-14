@@ -11,6 +11,10 @@ Visit the [WIKI](https://github.com/prb28/vscode-amiga-assembly/wiki) pages to d
 [Debugging with Copperline](https://github.com/prb28/vscode-amiga-assembly/wiki/Copperline) is available by selecting
 `emulatorType: "copperline"` in an Amiga Assembly launch or attach configuration.
 
+The official [WinUAE](https://www.winuae.net/) 6.1 or later (Windows, Linux x64, macOS Apple Silicon) is available by selecting
+`emulatorType: "winuae6"` and setting the path of WinUAE in `emulatorBin`. The bundled WinUAE (`emulatorType: "winuae"`, Windows only)
+is still available.
+
 ### Breaking changes
 - see [Breaking changes](https://github.com/prb28/vscode-amiga-assembly/wiki/Breaking-Changes) for more details
 - 1.9: some syntax coloring scopes are renamed, update your `editor.tokenColorCustomizations` (see [Breaking changes](https://github.com/prb28/vscode-amiga-assembly/wiki/Breaking-Changes#19))
