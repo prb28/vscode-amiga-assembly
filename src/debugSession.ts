@@ -107,6 +107,21 @@ export function memoryFormatsFromSettings(): Record<string, MemoryFormat> {
     return formats;
 }
 
+/**
+ * The display.memoryFormat settings as the memoryFormats argument of an adapter running in another
+ * process: the dumps a hover and a Watch entry on a label show. A field that parses to NaN (a format
+ * without a length) is dropped, so the adapter keeps its own default for it.
+ */
+export function definedMemoryFormats(): Record<string, object> | undefined {
+    const formats: Record<string, object> = {};
+    for (const [kind, format] of Object.entries(memoryFormatsFromSettings())) {
+        formats[kind] = Object.fromEntries(
+            Object.entries(format).filter(([, value]) => typeof value !== 'number' || Number.isFinite(value))
+        );
+    }
+    return Object.keys(formats).length ? formats : undefined;
+}
+
 export function parseMemoryFormat(expression: string): MemoryFormat {
     // Parse expression
     const matches =

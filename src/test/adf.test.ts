@@ -11,7 +11,7 @@ import { ExecutorHelper, ICheckResult } from '../execHelper';
 import { VASMCompiler } from '../vasm';
 import { instance, when, anything, mock, capture, reset } from '@johanblumenberg/ts-mockito';
 import * as fs from 'fs';
-import * as temp from 'temp';
+import * as temp from './temp';
 import { Uri } from 'vscode';
 
 chai.use(chaiAsPromised);

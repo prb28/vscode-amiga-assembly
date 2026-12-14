@@ -5,7 +5,7 @@ import { DebugSession, LaunchRequestArguments } from '../debugSession';
 import * as vscode from 'vscode';
 import { ExtensionState } from '../extension';
 import * as Net from 'net';
-import temp = require('temp');
+import * as temp from './temp';
 import { Uri } from 'vscode';
 import { WorkspaceManager } from '../workspaceManager';
 import { expect } from 'chai';

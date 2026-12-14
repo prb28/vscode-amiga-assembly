@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import * as winston from 'winston';
-import { memoryFormatsFromSettings } from './debugSession';
+import { definedMemoryFormats } from './debugSession';
 
 const commonOptions = ['entryPoint', 'symbolFile', 'sourceMap', 'cwd'];
 const launchOptions = [
@@ -42,7 +42,7 @@ export class CopperlineConfigurationProvider implements vscode.DebugConfiguratio
             }
         }
         resolved.stopOnEntry = config.noDebug ? false : (config.stopOnEntry ?? (config.request === 'launch'));
-        const memoryFormats = copperlineMemoryFormats();
+        const memoryFormats = definedMemoryFormats();
         if (memoryFormats) {
             resolved.memoryFormats = memoryFormats;
         }
@@ -59,21 +59,6 @@ export class CopperlineConfigurationProvider implements vscode.DebugConfiguratio
         }
         return resolved;
     }
-}
-
-/**
- * The display.memoryFormat settings as the adapter's memoryFormats argument: the dumps a hover
- * and a Watch entry on a label show, in the shape the UAE adapter takes. A field that parses to
- * NaN (a format without a length) is dropped, so the adapter keeps its own default for it.
- */
-function copperlineMemoryFormats(): Record<string, object> | undefined {
-    const formats: Record<string, object> = {};
-    for (const [kind, format] of Object.entries(memoryFormatsFromSettings())) {
-        formats[kind] = Object.fromEntries(
-            Object.entries(format).filter(([, value]) => typeof value !== 'number' || Number.isFinite(value))
-        );
-    }
-    return Object.keys(formats).length ? formats : undefined;
 }
 
 // copperline-ctl ships in the same folder as copperline, so emulatorBin is enough to find it.
@@ -136,9 +121,9 @@ const showDisassembledMemory: ShowDisassembledMemory = (instructions) =>
     vscode.commands.executeCommand('disassembledMemory.setDisassembledMemory', instructions);
 
 /**
- * Fills the DISASSEMBLED MEMORY view at each stop of a Copperline session. A UAE session fills it
- * from inside its inline adapter; copperline-ctl is an external adapter, so the view is filled
- * from its replies to the standard stackTrace and disassemble requests.
+ * Fills the DISASSEMBLED MEMORY view at each stop of a Copperline or WinUAE 6.1 session. The other UAE
+ * sessions fill it from inside their inline adapter; these adapters are external, so the view is filled
+ * from their replies to the standard stackTrace and disassemble requests.
  */
 export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterTracker {
     /** Counts stops, so that a late reply for an earlier stop cannot replace a later one. */
@@ -159,7 +144,7 @@ export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterT
         const threadId = (message as DebugProtocol.StoppedEvent).body?.threadId ?? 1;
         this.update(stop, threadId).catch((error) => {
             // The session may have resumed or ended before the replies came back.
-            winston.debug(`Copperline DISASSEMBLED MEMORY not updated: ${error}`);
+            winston.debug(`DISASSEMBLED MEMORY not updated: ${error}`);
         });
     }
 
@@ -185,7 +170,7 @@ export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterT
 
 export class CopperlineDebugAdapterTrackerFactory implements vscode.DebugAdapterTrackerFactory {
     createDebugAdapterTracker(session: vscode.DebugSession): vscode.DebugAdapterTracker | undefined {
-        if (session.configuration.emulatorType !== 'copperline') {
+        if (!['copperline', 'winuae6'].includes(session.configuration.emulatorType)) {
             return undefined;
         }
         return new CopperlineDisassembledMemoryTracker(session);

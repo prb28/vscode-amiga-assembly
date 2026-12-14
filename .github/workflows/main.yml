@@ -30,11 +30,14 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       COPPERLINE_VERSION: 1.2.0
+      WINUAE6_VERSION: 6.1.0
+      WINUAE6_APPIMAGE_SHA256: a549c49e8f6dc3a0b83aab6fd34ae2a1b2b2cd4418fde782df285a624c3012b6
+      WINUAE6_DMG_SHA256: 26d85b0d2e9e6b92bd7b3180ee038d9f23f699588eeb8649cb4c13258fb13ded
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       - name: Setup xvfb (Linux)
-        run: sudo apt-get update; sudo apt-get install -y xvfb libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxcb-xfixes0 libopenal-dev libalut-dev libsdl2-2.0-0 libpng-dev mpeg2dec libmpeg2-4 libmpeg2-4-dev libsdl2-dev libsdl2-ttf-2.0-0 libopenal-dev libopenal-data libopenal1
+        run: sudo apt-get update; sudo apt-get install -y xvfb libxkbcommon-x11-0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-xinerama0 libxcb-xinput0 libxcb-xfixes0 libopenal-dev libalut-dev libsdl2-2.0-0 libpng-dev mpeg2dec libmpeg2-4 libmpeg2-4-dev libsdl2-dev libsdl2-ttf-2.0-0 libopenal-dev libopenal-data libopenal1 libopengl0
         if: runner.os == 'Linux'
       - name: Checkout
         uses: actions/checkout@v5
@@ -55,7 +58,8 @@ jobs:
           curl -fsSLO $release/$package.zip
           curl -fsSLO $release/Copperline-$COPPERLINE_VERSION-SHA256SUMS.txt
           grep " $package.zip\$" Copperline-$COPPERLINE_VERSION-SHA256SUMS.txt | sha256sum -c -
-          unzip -q $package.zip -d copperline
+          # unzip is no longer installed on the Windows runners
+          7z x -bso0 -ocopperline $package.zip
           dir=$(cygpath -m "$PWD/copperline/$package")
           echo "COPPERLINE_INTEGRATION=1" >> $GITHUB_ENV
           echo "COPPERLINE_BIN=$dir/copperline.exe" >> $GITHUB_ENV
@@ -78,6 +82,41 @@ jobs:
           echo "COPPERLINE_INTEGRATION=1" >> $GITHUB_ENV
           echo "COPPERLINE_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
           echo "COPPERLINE_CTL=$PWD/$tools/copperline-ctl" >> $GITHUB_ENV
+      # Official WinUAE, debugged with its GDB server: it needs no Kickstart (built-in AROS ROM)
+      - name: Install WinUAE 6.1 (Linux)
+        if: runner.os == 'Linux'
+        working-directory: ${{ runner.temp }}
+        run: |
+          appimage=WinUAE-$WINUAE6_VERSION-x86_64.AppImage
+          curl -fsSLO https://github.com/reinauer/WinUAE/releases/download/WinUAE-v$WINUAE6_VERSION/$appimage
+          echo "$WINUAE6_APPIMAGE_SHA256  $appimage" | sha256sum -c -
+          # Extract the AppImage instead of mounting it: the runner has no FUSE
+          chmod +x $appimage
+          mkdir winuae6
+          cd winuae6
+          ../$appimage --appimage-extract > /dev/null
+          echo "WINUAE6_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
+      - name: Check that WinUAE 6.1 starts (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          ldd "$(dirname "$WINUAE6_BIN")/usr/bin/winuae" | grep "not found" || true
+          # 124: it was still running after 10 seconds
+          code=0
+          xvfb-run --auto-servernum timeout 10 "$WINUAE6_BIN" -s use_gui=no -s quickstart=a500,1 -s debugging_features=gdbserver -s gdb_port=2345 || code=$?
+          echo "Exit code: $code"
+          [ $code = 124 ]
+      - name: Install WinUAE 6.1 (macOS)
+        if: runner.os == 'macOS'
+        working-directory: ${{ runner.temp }}
+        run: |
+          dmg=WinUAE-$WINUAE6_VERSION.dmg
+          curl -fsSLO https://github.com/reinauer/WinUAE/releases/download/WinUAE-v$WINUAE6_VERSION/$dmg
+          echo "$WINUAE6_DMG_SHA256  $dmg" | shasum -a 256 -c -
+          mkdir winuae6 winuae6-dmg
+          hdiutil attach $dmg -nobrowse -readonly -mountpoint "$PWD/winuae6-dmg"
+          cp -R winuae6-dmg/*.app winuae6/
+          hdiutil detach "$PWD/winuae6-dmg"
+          echo "WINUAE6_BIN=$(ls -d "$PWD"/winuae6/*.app)" >> $GITHUB_ENV
       - name: Grammar tests
         run: npm run test:grammar
       - name: xvfb test
