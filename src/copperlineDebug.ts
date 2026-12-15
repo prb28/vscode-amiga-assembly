@@ -121,9 +121,9 @@ const showDisassembledMemory: ShowDisassembledMemory = (instructions) =>
     vscode.commands.executeCommand('disassembledMemory.setDisassembledMemory', instructions);
 
 /**
- * Fills the DISASSEMBLED MEMORY view at each stop of a Copperline or WinUAE 6.1 session. The other UAE
- * sessions fill it from inside their inline adapter; these adapters are external, so the view is filled
- * from their replies to the standard stackTrace and disassemble requests.
+ * Fills the DISASSEMBLED MEMORY view at each stop of a Copperline or WinUAE 6.1 session, or of a session
+ * with a debugServer. The other UAE sessions fill it from inside their inline adapter; these adapters are
+ * external, so the view is filled from their replies to the standard stackTrace and disassemble requests.
  */
 export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterTracker {
     /** Counts stops, so that a late reply for an earlier stop cannot replace a later one. */
@@ -135,6 +135,11 @@ export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterT
         private readonly session: vscode.DebugSession,
         private readonly show: ShowDisassembledMemory = showDisassembledMemory
     ) { }
+
+    /** A reply that comes back after the end of the session must not fill the view again. */
+    onWillStopSession(): void {
+        this.stops++;
+    }
 
     onDidSendMessage(message: DebugProtocol.ProtocolMessage): void {
         if (message.type !== 'event' || (message as DebugProtocol.Event).event !== 'stopped') {
@@ -170,7 +175,8 @@ export class CopperlineDisassembledMemoryTracker implements vscode.DebugAdapterT
 
 export class CopperlineDebugAdapterTrackerFactory implements vscode.DebugAdapterTrackerFactory {
     createDebugAdapterTracker(session: vscode.DebugSession): vscode.DebugAdapterTracker | undefined {
-        if (!['copperline', 'winuae6'].includes(session.configuration.emulatorType)) {
+        // With debugServer, a UAE session runs in an adapter started outside the extension as well
+        if (!['copperline', 'winuae6'].includes(session.configuration.emulatorType) && !session.configuration.debugServer) {
             return undefined;
         }
         return new CopperlineDisassembledMemoryTracker(session);

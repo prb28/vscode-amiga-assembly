@@ -48,4 +48,10 @@ describe('WinUAE 6.1 debug configuration', () => {
         expect(factory.createDebugAdapterTracker(session('winuae6'))).not.to.equal(undefined);
         expect(factory.createDebugAdapterTracker(session('winuae'))).to.equal(undefined);
     });
+
+    it('fills the DISASSEMBLED MEMORY view of the sessions with a debugServer', () => {
+        const factory = new CopperlineDebugAdapterTrackerFactory();
+        const withServer = { type: 'amiga-assembly', configuration: config({ emulatorType: 'winuae', debugServer: 4711 }) } as unknown as vscode.DebugSession;
+        expect(factory.createDebugAdapterTracker(withServer)).not.to.equal(undefined);
+    });
 });

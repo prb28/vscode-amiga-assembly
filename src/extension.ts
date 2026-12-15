@@ -35,6 +35,8 @@ import { createWinUae6DebugAdapter, WinUae6ConfigurationProvider } from './winua
 // Setting all the globals values
 export const AMIGA_ASM_MODE: vscode.DocumentFilter = { language: 'm68k' };
 export const AMIGA_DEBUG_ASM_MODE: vscode.DocumentFilter = { language: 'amiga-assembly-debug.disassembly', scheme: 'disassembly' };
+/** Debug types of the extension: amiga-assembly, then the deprecated ones */
+const AMIGA_DEBUG_TYPES = ['amiga-assembly', 'fs-uae', 'winuae', 'uae-run'];
 
 class SimpleConsoleTransport extends TransportStream {
     private outputChannel: vscode.LogOutputChannel;
@@ -541,6 +543,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
     const disassembledMemoryDataProvider = new DisassembledMemoryDataProvider();
     vscode.window.registerTreeDataProvider('disassembledMemory', disassembledMemoryDataProvider);
     vscode.commands.registerCommand('disassembledMemory.setDisassembledMemory', (memory: DebugProtocol.DisassembledInstruction[]) => disassembledMemoryDataProvider.setDisassembledMemory(memory));
+    // The memory shown belongs to the debug session that has ended
+    context.subscriptions.push(vscode.debug.onDidTerminateDebugSession((session) => {
+        if (AMIGA_DEBUG_TYPES.includes(session.type)) {
+            disassembledMemoryDataProvider.clear();
+        }
+    }));
 
     // register a configuration provider for debug types:
     // Universal:
