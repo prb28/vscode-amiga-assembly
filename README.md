@@ -38,6 +38,16 @@ is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubu
 ### VASM and VLINK integration
 You can compile your program with [VASM](http://sun.hasenbraten.de/vasm/) and [VLINK](http://sun.hasenbraten.de/vlink/).
 
+By default the build uses `vasmm68k_mot` compiled to WebAssembly, bundled with the extension: it runs inside VS Code, the same way on every platform. To use a vasm executable instead, set its path in the `command` of the `vasm` configuration of your `amigaassembly` task, e.g. the executable bundled with the extension:
+
+```json
+"vasm": {
+    "enabled": true,
+    "command": "${config:amiga-assembly.binDir}/vasmm68k_mot",
+    "args": ["-m68000", "-Fhunk", "-linedebug"]
+}
+```
+
 ![Output window screenshot](images/buildworkspace.gif)
 
 ### Motorola 68K Assembly Language Support

@@ -21,7 +21,8 @@ import { substituteVariables } from "./configVariables";
  */
 export interface VasmBuildProperties {
   enabled: boolean;
-  command: string;
+  /** Path of a vasm executable. If not set, the vasm compiled to WebAssembly bundled with the extension is used */
+  command?: string;
   args: Array<string>;
   leaveWarnings: boolean;
 }
@@ -33,9 +34,12 @@ export class VASMCompiler {
   static readonly CONFIGURE_VASM_ERROR = new Error(
     "Please configure VASM compiler in the Workspace"
   );
+  /** vasm executable bundled with the extension (vbcc and the debugger run it) */
+  static readonly BUNDLED_EXECUTABLE = "${config:amiga-assembly.binDir}/vasmm68k_mot";
+  /** Module of the vasm compiled to WebAssembly, in the resources folder */
+  static readonly WASM_MODULE = path.join("wasm", "vasmm68k_mot_wasm.js");
   static readonly DEFAULT_BUILD_CONFIGURATION = <VasmBuildProperties>{
     enabled: true,
-    command: "${config:amiga-assembly.binDir}/vasmm68k_mot",
     args: [
       "-m68000",
       "-Fhunk",
@@ -399,7 +403,6 @@ export class VASMCompiler {
         const state = ExtensionState.getCurrent();
         const warningDiagnosticCollection = state.getWarningDiagnosticCollection();
         const errorDiagnosticCollection = state.getErrorDiagnosticCollection();
-        const vasmExecutableName: string = substituteVariables(conf.command, true, { extensionState: state });
         const extSep = filename.indexOf(".");
         let objFilename: string;
         if (extSep > 0) {
@@ -420,7 +423,14 @@ export class VASMCompiler {
         if (logEmitter) {
           logEmitter.fire(`building ${objFilename}\r\n`);
         }
-        const results = await this.executor.runTool(args, workspaceRootDir.fsPath, "warning", true, vasmExecutableName, undefined, true, this.parser, undefined, logEmitter);
+        let results: ICheckResult[];
+        if (this.usesWasm(conf)) {
+          const wasmModule = path.join(state.getResourcesPath(), VASMCompiler.WASM_MODULE);
+          results = await this.executor.runWasmTool(wasmModule, args, workspaceRootDir.fsPath, true, this.parser, logEmitter);
+        } else {
+          const vasmExecutableName: string = substituteVariables(conf.command ?? "", true, { extensionState: state });
+          results = await this.executor.runTool(args, workspaceRootDir.fsPath, "warning", true, vasmExecutableName, undefined, true, this.parser, undefined, logEmitter);
+        }
         return [objFilename, results];
       } else if (!this.disabledInConf(conf)) {
         throw VASMCompiler.CONFIGURE_VASM_ERROR;
@@ -439,6 +449,14 @@ export class VASMCompiler {
    */
   mayCompile(conf: VasmBuildProperties): boolean {
     return conf?.enabled;
+  }
+
+  /**
+   * Checks if the vasm compiled to WebAssembly is used: when no command is set
+   * @param conf Configuration
+   */
+  usesWasm(conf: VasmBuildProperties): boolean {
+    return !conf.command?.trim();
   }
 
   /**

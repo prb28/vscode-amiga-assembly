@@ -10,6 +10,7 @@ import * as Path from 'path';
 import * as fs from 'fs';
 import * as os from 'os';
 import { ASMLine } from '../parser';
+import { VASMParser } from '../vasm';
 
 describe("Executor Tests", function () {
     const PROJECT_ROOT = Path.join(__dirname, '..', '..');
@@ -186,6 +187,34 @@ describe("Executor Tests", function () {
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
         }
+    });
+    it("Should build with the vasm compiled to WebAssembly in a path with spaces and special characters", async () => {
+        const root = fs.mkdtempSync(Path.join(os.tmpdir(), 'amiga-'));
+        const dir = Path.join(root, "A. Nom & O'Brien (x) %TEMP% $HOME");
+        try {
+            fs.mkdirSync(Path.join(dir, 'inc'), { recursive: true });
+            fs.writeFileSync(Path.join(dir, 'inc', 'defs.i'), 'CUSTOM equ $dff000\n');
+            fs.writeFileSync(Path.join(dir, 'main file.s'), ' include "defs.i"\n section code,code\nstart:\n lea CUSTOM,a6\n rts\n');
+            fs.writeFileSync(Path.join(dir, 'bad.s'), ' foo d0\n');
+            const ex = new ExecutorHelper();
+            const wasmModule = Path.join(PROJECT_ROOT, 'resources', 'wasm', 'vasmm68k_mot_wasm.js');
+            const cwd = process.cwd();
+            // Absolute include path, relative source and object paths
+            let errors = await ex.runWasmTool(wasmModule, ['-m68000', '-Fhunk', '-linedebug', '-I' + Path.join(dir, 'inc'), '-o', 'main file.o', 'main file.s'], dir, true, new VASMParser());
+            expect(errors).to.be.empty;
+            expect(fs.existsSync(Path.join(dir, 'main file.o'))).to.be.true;
+            errors = await ex.runWasmTool(wasmModule, ['-Fhunk', '-o', Path.join(dir, 'bad.o'), Path.join(dir, 'bad.s')], dir, true, new VASMParser());
+            expect(errors.map((e) => [e.line, e.msg])).to.be.eql([[1, 'error 2: unknown mnemonic <foo>']]);
+            // The extension host is left as it was
+            expect(process.cwd()).to.be.equal(cwd);
+            expect(process.exitCode).to.be.oneOf([undefined, 0]);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+    it("Should fail when the WebAssembly tool cannot be loaded", async () => {
+        const ex = new ExecutorHelper();
+        await expect(ex.runWasmTool(Path.join(os.tmpdir(), 'missing_wasm.js'), ['a.s'], null, true, null)).to.be.rejectedWith(/Cannot run missing_wasm/);
     });
     it("Should fail when the tool cannot be run and stderr is not a diagnostic", async () => {
         const spiedCp = spy(cp);

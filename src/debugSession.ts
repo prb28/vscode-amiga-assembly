@@ -73,10 +73,10 @@ export function prepareLaunchRequestArgs(
 }
 
 /**
- * Path of the vasm binary used by the build, or undefined when it is not found
+ * Path of the vasm binary bundled with the extension, or undefined when it is not found
  */
 export function defaultVasmBinaryPath(): string | undefined {
-    const command = substituteVariables(VASMCompiler.DEFAULT_BUILD_CONFIGURATION.command, true, {
+    const command = substituteVariables(VASMCompiler.BUNDLED_EXECUTABLE, true, {
         extensionState: ExtensionState.getCurrent(),
     });
     const candidates = process.platform === 'win32' ? [`${command}.exe`, command] : [command];

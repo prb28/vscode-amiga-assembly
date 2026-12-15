@@ -6,7 +6,7 @@ import globals from "globals";
 
 export default [
     {
-        ignores: ["out/**", "dist/**", "src/mathcalc.js"]
+        ignores: ["out/**", "dist/**", "src/mathcalc.js", "resources/wasm/**"]
     },
     js.configs.recommended,
     {

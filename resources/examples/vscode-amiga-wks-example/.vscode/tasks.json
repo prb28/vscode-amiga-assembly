@@ -5,7 +5,6 @@
 			"type": "amigaassembly",
 			"vasm": {
 				"enabled": true,
-				"command": "${config:amiga-assembly.binDir}/vasmm68k_mot",
 				"args": [
 					"-m68000",
 					"-Fhunk",
@@ -38,7 +37,6 @@
 			"type": "amigaassembly",
 			"vasm": {
 				"enabled": true,
-				"command": "${config:amiga-assembly.binDir}/vasmm68k_mot",
 				"args": [
 					"-m68000",
 					"-Fhunk",
