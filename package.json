@@ -1129,7 +1129,7 @@
 							},
 							"command": {
 								"type": "string",
-								"description": "File with absolute path to the VLINK linker"
+								"description": "File with absolute path to a VLINK linker executable (e.g. \"${config:amiga-assembly.binDir}/vlink\"). If not set, the vlink compiled to WebAssembly bundled with the extension is used"
 							},
 							"includes": {
 								"type": "string",
@@ -1167,7 +1167,6 @@
 						},
 						"default": {
 							"enabled": true,
-							"command": "${config:amiga-assembly.binDir}/vlink",
 							"includes": "*.{s,S,asm,ASM}",
 							"excludes": "",
 							"createStartupSequence": true,
@@ -1186,7 +1185,7 @@
 						"properties": {
 							"ADFToolsParentDir": {
 								"type": "string",
-								"description": "Path to the parent dir of the adftools binaries"
+								"description": "Path to the parent dir of the adftools executables (e.g. \"${config:amiga-assembly.binDir}\"). If not set, the adftools compiled to WebAssembly bundled with the extension are used"
 							},
 							"outputADFFile": {
 								"type": "string",
@@ -1219,7 +1218,6 @@
 							}
 						},
 						"default": {
-							"ADFToolsParentDir": "${config:amiga-assembly.binDir}",
 							"sourceRootDir": "uae/dh0",
 							"outputADFFile": "./build/disk.adf",
 							"includes": "**/*",

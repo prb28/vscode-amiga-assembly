@@ -10,7 +10,8 @@ import { substituteVariables } from "./configVariables";
  * Definition of the adf properties
  */
 export interface AdfGeneratorProperties {
-    ADFToolsParentDir: string;
+    /** Directory of the adftools executables. If not set, the adftools compiled to WebAssembly bundled with the extension are used */
+    ADFToolsParentDir?: string;
     sourceRootDir: string;
     outputADFFile: string;
     includes: string;
@@ -24,7 +25,6 @@ export interface AdfGeneratorProperties {
  */
 export class ADFTools {
     static readonly DEFAULT_BUILD_CONFIGURATION = <AdfGeneratorProperties>{
-        ADFToolsParentDir: "${config:amiga-assembly.binDir}",
         sourceRootDir: "uae/dh0",
         outputADFFile: "./build/disk.adf",
         includes: "**/*",
@@ -39,27 +39,34 @@ export class ADFTools {
     private adfCopyFilePath = "";
     private adfInstallFilePath = "";
     private adfMkDirFilePath = "";
+    /** True if the tools compiled to WebAssembly are used */
+    private useWasm = false;
     /** Executor to run the tools */
     private executor: ExecutorHelper;
 
     /**
      * Constructor
-     * @param adfToolsRootPath Path to ADFTools
+     * @param adfToolsRootPath Path to ADFTools, if not set the tools compiled to WebAssembly are used
      */
-    public constructor(adfToolsRootPath: string) {
+    public constructor(adfToolsRootPath?: string) {
         this.executor = new ExecutorHelper();
-        this.setToolsRootPath(substituteVariables(adfToolsRootPath, true, { extensionState: ExtensionState.getCurrent() }));
+        this.setToolsRootPath(adfToolsRootPath);
     }
 
     /**
-     * Sets the tools rot path and generates the binaries paths
-     * @param adfToolsRootPath Path to ADFTools
+     * Sets the tools root path and generates the binaries paths
+     * @param adfToolsRootPath Path to ADFTools (variables are substituted), if not set the tools compiled to WebAssembly are used
      */
-    private setToolsRootPath(adfToolsRootPath: string) {
-        this.adfCreateFilePath = path.join(adfToolsRootPath, 'adfcreate');
-        this.adfCopyFilePath = path.join(adfToolsRootPath, 'adfcopy');
-        this.adfInstallFilePath = path.join(adfToolsRootPath, 'adfinst');
-        this.adfMkDirFilePath = path.join(adfToolsRootPath, 'adfmakedir');
+    private setToolsRootPath(adfToolsRootPath?: string) {
+        const state = ExtensionState.getCurrent();
+        this.useWasm = !adfToolsRootPath?.trim();
+        const toolPath = this.useWasm
+            ? (tool: string) => path.join(state.getResourcesPath(), "wasm", `${tool}_wasm.js`)
+            : (tool: string) => path.join(substituteVariables(adfToolsRootPath ?? "", true, { extensionState: state }), tool);
+        this.adfCreateFilePath = toolPath('adfcreate');
+        this.adfCopyFilePath = toolPath('adfcopy');
+        this.adfInstallFilePath = toolPath('adfinst');
+        this.adfMkDirFilePath = toolPath('adfmakedir');
     }
 
     /**
@@ -71,7 +78,7 @@ export class ADFTools {
      */
     public async createBootableADFDisk(conf: AdfGeneratorProperties, logEmitter?: EventEmitter<string>, compiler?: VASMCompiler, cancellationToken?: CancellationToken): Promise<void> {
         const state = ExtensionState.getCurrent();
-        this.setToolsRootPath(substituteVariables(conf.ADFToolsParentDir, true, { extensionState: state }));
+        this.setToolsRootPath(conf.ADFToolsParentDir);
         const filename = substituteVariables(conf.outputADFFile, true, { extensionState: state });
         let rootSourceDir: string;
         if (conf.sourceRootDir) {
@@ -279,7 +286,9 @@ export class ADFTools {
         if (workspaceRootDir) {
             rootPath = workspaceRootDir.fsPath;
         }
-        const stdout = await this.executor.runToolRetrieveStdout(args, rootPath, commandFilename, undefined, cancellationToken);
+        const stdout = this.useWasm
+            ? await this.executor.runWasmToolRetrieveOutput(commandFilename, args, rootPath)
+            : await this.executor.runToolRetrieveStdout(args, rootPath, commandFilename, undefined, cancellationToken);
         if (stdout.indexOf("Done.") < 0) {
             throw new Error(stdout);
         }

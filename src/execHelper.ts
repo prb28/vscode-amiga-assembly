@@ -111,6 +111,28 @@ export class ExecutorHelper {
         return this.processToolOutput(result.exitCode !== 0, result.stdout, result.stderr, cwd, useStdErr, name, args, parser, logEmitter);
     }
 
+    /**
+     * Runs the given tool compiled to WebAssembly in the extension host, and returns its output
+     * (stdout then stderr: the adftools write their messages on both)
+     * @param modulePath Path of the JavaScript module of the tool (its .wasm file is beside it)
+     * @param args Arguments to be passed while running given tool
+     * @param cwd Directory for the relative paths
+     */
+    async runWasmToolRetrieveOutput(modulePath: string, args: string[], cwd: string | null): Promise<string> {
+        const name = path.basename(modulePath).replace(/\.js$/, '');
+        let result: WasmToolResult;
+        try {
+            result = await ExecutorHelper.loadWasmTool(modulePath).run(args, cwd ? { cwd } : {});
+        } catch (e) {
+            const errorMessage = `Cannot run ${name} : ${e.message}`;
+            winston.error(errorMessage);
+            throw new Error(errorMessage, { cause: e });
+        }
+        winston.info([name, ...args].join(' '));
+        winston.info(result.stdout + result.stderr);
+        return result.stdout + result.stderr + '\n';
+    }
+
     private static readonly wasmTools = new Map<string, WasmTool>();
 
     /**
