@@ -36,6 +36,8 @@ describe("VASM Tests", function () {
     await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
   });
   context("VASMCompiler", function () {
+    /** Configuration with a vasm executable */
+    const NATIVE_BUILD_CONFIGURATION = { ...VASMCompiler.DEFAULT_BUILD_CONFIGURATION, command: VASMCompiler.BUNDLED_EXECUTABLE };
     let compiler: VASMCompiler;
     let spiedCompiler: VASMCompiler;
     let executorCompiler: ExecutorHelper;
@@ -55,6 +57,16 @@ describe("VASM Tests", function () {
           anything(),
           anything(),
           anything(),
+          anything(),
+          anything(),
+          anything(),
+          anything(),
+          anything(),
+          anything()
+        )
+      ).thenResolve([]);
+      when(
+        executorCompiler.runWasmTool(
           anything(),
           anything(),
           anything(),
@@ -112,9 +124,34 @@ describe("VASM Tests", function () {
       reset(spiedCompiler);
       reset(spiedExtensionState);
     });
-    it("Should call the compiler command", async function () {
+    it("Should call the vasm compiled to WebAssembly by default", async function () {
       const fileUri = vscode.Uri.file("file1.s");
       await compiler.buildFile(VASMCompiler.DEFAULT_BUILD_CONFIGURATION, fileUri, false);
+      verify(executorCompiler.runTool(anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything())).never();
+      verify(executorCompiler.runWasmTool(anyString(), anything(), anyString(), true, anything(), anything())).once();
+      const args = capture(executorCompiler.runWasmTool).last();
+      expect(args[0]).to.be.equal(Path.join(ExtensionState.getCurrent().getResourcesPath(), "wasm", "vasmm68k_mot_wasm.js"));
+      expect(fs.existsSync(args[0])).to.be.true;
+      expect(fs.existsSync(args[0].replace(/\.js$/, ".wasm"))).to.be.true;
+      expect(args[1]).to.be.eql([
+        "-m68000",
+        "-Fhunk",
+        "-linedebug",
+        "-o",
+        "/workdir/build/file1.o".replace(/\/+/g, Path.sep),
+        Path.sep + "file1.s"
+      ]);
+      expect(args[2]).to.be.equal(Path.sep + "workdir");
+    });
+    it("Should call the vasm compiled to WebAssembly when the command is empty", async function () {
+      const fileUri = vscode.Uri.file("file1.s");
+      await compiler.buildFile({ ...VASMCompiler.DEFAULT_BUILD_CONFIGURATION, command: " " }, fileUri, false);
+      verify(executorCompiler.runWasmTool(anyString(), anything(), anyString(), true, anything(), anything())).once();
+    });
+    it("Should call the compiler command when it is set", async function () {
+      const fileUri = vscode.Uri.file("file1.s");
+      await compiler.buildFile(NATIVE_BUILD_CONFIGURATION, fileUri, false);
+      verify(executorCompiler.runWasmTool(anything(), anything(), anything(), anything(), anything(), anything())).never();
       verify(
         executorCompiler.runTool(
           anything(),
@@ -142,24 +179,11 @@ describe("VASM Tests", function () {
     });
     it("Should build the current editor file", async function () {
       return compiler.buildCurrentEditorFile().then(function () {
-        verify(
-          executorCompiler.runTool(
-            anything(),
-            anyString(),
-            anyString(),
-            anything(),
-            anyString(),
-            anything(),
-            anything(),
-            anything(),
-            anything(),
-            anything()
-          )
-        ).once();
-        const args = capture(executorCompiler.runTool).last();
+        verify(executorCompiler.runWasmTool(anyString(), anything(), anyString(), true, anything(), anything())).once();
+        const args = capture(executorCompiler.runWasmTool).last();
         const filePath = "/workdir/tmp/vasm.o".replace(/\/+/g, Path.sep);
         verify(tmpDirMock.mkdir()).once();
-        expect(args[0]).to.be.eql([
+        expect(args[1]).to.be.eql([
           "-m68000",
           "-Fhunk",
           "-linedebug",
@@ -247,7 +271,7 @@ describe("VASM Tests", function () {
           resolve(document);
         })
       );
-      await compiler.buildWorkspace();
+      await compiler.buildWorkspace(undefined, NATIVE_BUILD_CONFIGURATION);
       verify(
         executorCompiler.runTool(
           anything(),
@@ -498,36 +522,43 @@ describe("VASM Tests", function () {
       expect(error.line).to.be.equal(1);
     });
   });
-  context("Bundled vasm", function () {
-    const vasmPath = Path.resolve(__dirname, "../../resources/bin", process.platform, "vasmm68k_mot" + (process.platform === "win32" ? ".exe" : ""));
-    let tempDir: string;
-    /**
-     * Assembles a source with the bundled vasm and the default build arguments
-     * @param name Name of the source file, without extension
-     * @param operands Operands of the move.w instruction to assemble
-     * @param extraArgs Arguments added to the default build arguments
-     */
-    async function assemble(name: string, operands: string, extraArgs: string[] = []): Promise<ICheckResult[]> {
-      const sourceFile = Path.join(tempDir, name + ".s");
-      fs.writeFileSync(sourceFile, "custom\tequ\t$dff000\njoy1dat\tequ\t$00c\n\tmove.w\t" + operands + "\n");
-      const args = VASMCompiler.DEFAULT_BUILD_CONFIGURATION.args.concat(extraArgs, ["-o", Path.join(tempDir, name + ".o"), sourceFile]);
-      return new ExecutorHelper().runTool(args, tempDir, "warning", true, vasmPath, undefined, true, new VASMParser());
-    }
-    before(function () {
-      // Automatically track and cleanup files at exit
-      temp.track();
-      tempDir = temp.mkdirSync("vasm-test");
+  for (const engine of ["executable", "WebAssembly"]) {
+    context(`Bundled vasm (${engine})`, function () {
+      const vasmPath = Path.resolve(__dirname, "../../resources/bin", process.platform, "vasmm68k_mot" + (process.platform === "win32" ? ".exe" : ""));
+      const wasmModule = Path.resolve(__dirname, "../../resources", VASMCompiler.WASM_MODULE);
+      let tempDir: string;
+      /**
+       * Assembles a source with the bundled vasm and the default build arguments
+       * @param name Name of the source file, without extension
+       * @param operands Operands of the move.w instruction to assemble
+       * @param extraArgs Arguments added to the default build arguments
+       */
+      async function assemble(name: string, operands: string, extraArgs: string[] = []): Promise<ICheckResult[]> {
+        const sourceFile = Path.join(tempDir, name + ".s");
+        fs.writeFileSync(sourceFile, "custom\tequ\t$dff000\njoy1dat\tequ\t$00c\n\tmove.w\t" + operands + "\n");
+        const args = VASMCompiler.DEFAULT_BUILD_CONFIGURATION.args.concat(extraArgs, ["-o", Path.join(tempDir, name + ".o"), sourceFile]);
+        if (engine === "WebAssembly") {
+          return new ExecutorHelper().runWasmTool(wasmModule, args, tempDir, true, new VASMParser());
+        }
+        return new ExecutorHelper().runTool(args, tempDir, "warning", true, vasmPath, undefined, true, new VASMParser());
+      }
+      before(function () {
+        // Automatically track and cleanup files at exit
+        temp.track();
+        tempDir = temp.mkdirSync("vasm-test");
+      });
+      it("Should assemble an operand expression without spaces", async function () {
+        const errors = await assemble("nospaces", "joy1dat+custom,d1");
+        expect(errors).to.be.eql([]);
+        expect(fs.existsSync(Path.join(tempDir, "nospaces.o"))).to.be.true;
+      });
+      it("Should need the -spaces option to assemble an operand expression containing spaces (issue #365)", async function () {
+        // Without the option the text after the space is a comment
+        let errors = await assemble("spaces", "joy1dat + custom,d1");
+        expect(errors.map((e) => e.msg)).to.be.eql(["error 9: instruction not supported on selected architecture"]);
+        errors = await assemble("spaces", "joy1dat + custom,d1", ["-spaces"]);
+        expect(errors).to.be.eql([]);
+      });
     });
-    it("Should assemble an operand expression without spaces", async function () {
-      const errors = await assemble("nospaces", "joy1dat+custom,d1");
-      expect(errors).to.be.eql([]);
-    });
-    it("Should need the -spaces option to assemble an operand expression containing spaces (issue #365)", async function () {
-      // Without the option the text after the space is a comment
-      let errors = await assemble("spaces", "joy1dat + custom,d1");
-      expect(errors.map((e) => e.msg)).to.be.eql(["error 9: instruction not supported on selected architecture"]);
-      errors = await assemble("spaces", "joy1dat + custom,d1", ["-spaces"]);
-      expect(errors).to.be.eql([]);
-    });
-  });
+  }
 });

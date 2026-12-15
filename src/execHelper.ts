@@ -1,4 +1,5 @@
 import * as cp from 'child_process';
+import { createRequire } from 'module';
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { ExtensionState } from './extension';
@@ -19,6 +20,23 @@ export class ICheckResult {
 
 export interface ExecutorParser {
     parse(text: string): ICheckResult[];
+}
+
+/**
+ * Result of a run of a tool compiled to WebAssembly
+ */
+export interface WasmToolResult {
+    exitCode: number;
+    stdout: string;
+    stderr: string;
+}
+
+/**
+ * A tool compiled to WebAssembly: a Node.js module (with its .wasm file beside it)
+ * exporting a run function, like vasm built with its Makefile.wasm.
+ */
+export interface WasmTool {
+    run(args: string[], options?: { cwd?: string }): Promise<WasmToolResult>;
 }
 
 export class ExecutorHelper {
@@ -58,59 +76,117 @@ export class ExecutorHelper {
                         }
                         throw new Error(errorMessage);
                     }
-                    if (stdout) {
-                        winston.info(stdout.toString());
-                        console.log(stdout);
-                    }
-                    if (stderr) {
-                        winston.info(stderr.toString());
-                    }
-                    console.log(stderr);
-                    if (err && stderr && !useStdErr) {
-                        const errorMessage = ['Error while running tool:', cmd, ...args].join(' ');
-                        winston.info(errorMessage);
-                        if (logEmitter) {
-                            logEmitter.fire(errorMessage + '\r\n');
-                        }
-                        throw new Error(errorMessage);
-                    }
-                    const message = [cwd + '>Finished running tool:', cmd, ...args].join(' ');
-                    winston.info(message);
-                    if (logEmitter) {
-                        logEmitter.fire([cmd, ...args].join(' ') + '\r\n');
-                    }
-
-                    let ret: ICheckResult[] = [];
-                    if (stdout || (useStdErr && stderr)) {
-                        let text = ""
-                        if (stdout) {
-                            text += stdout.toString()
-                        }
-                        if (useStdErr && stderr) {
-                            text += stderr.toString()
-                        }
-                        if (logEmitter) {
-                            text = text.replace(/\n/g, '\r\n');
-                            logEmitter.fire(text + '\r\n');
-                        }
-                        if (parser) {
-                            ret = parser.parse(text);
-                        }
-                    }
-                    winston.info('');
-                    if (err && useStdErr && stderr && ret.length === 0) {
-                        // The tool failed and its output is not a diagnostic (e.g. tool not found)
-                        const errorMessage = `Error while running tool: ${cmd} : ${stderr.toString().trim()}`;
-                        winston.error(errorMessage);
-                        throw new Error(errorMessage);
-                    }
-                    resolve(ret);
+                    resolve(this.processToolOutput(!!err, stdout, stderr, cwd, useStdErr, cmd, args, parser, logEmitter));
                 } catch (e) {
                     reject(new Error(e));
                 }
             });
             this.addKillToCancellationToken(p, token);
         });
+    }
+
+    /**
+     * Runs the given tool compiled to WebAssembly in the extension host, and returns
+     * errors/warnings like runTool
+     * @param modulePath Path of the JavaScript module of the tool (its .wasm file is beside it)
+     * @param args Arguments to be passed while running given tool
+     * @param cwd Directory for the relative paths
+     * @param useStdErr If true, the stderr of the output of the given tool will be used, else stdout will be used
+     * @param parser Parser for the output
+     * @param logEmitter Log event emitter
+     */
+    async runWasmTool(modulePath: string, args: string[], cwd: string | null, useStdErr: boolean, parser: ExecutorParser | null, logEmitter?: vscode.EventEmitter<string>): Promise<ICheckResult[]> {
+        const name = path.basename(modulePath).replace(/\.js$/, '');
+        let result: WasmToolResult;
+        try {
+            result = await ExecutorHelper.loadWasmTool(modulePath).run(args, cwd ? { cwd } : {});
+        } catch (e) {
+            const errorMessage = `Cannot run ${name} : ${e.message}`;
+            winston.error(errorMessage);
+            if (logEmitter) {
+                logEmitter.fire(errorMessage + '\r\n');
+            }
+            throw new Error(errorMessage, { cause: e });
+        }
+        return this.processToolOutput(result.exitCode !== 0, result.stdout, result.stderr, cwd, useStdErr, name, args, parser, logEmitter);
+    }
+
+    private static readonly wasmTools = new Map<string, WasmTool>();
+
+    /**
+     * Loads (once) the module of a tool compiled to WebAssembly.
+     * It is loaded at run time, from the disk: not bundled by webpack.
+     * @param modulePath Path of the JavaScript module of the tool
+     */
+    static loadWasmTool(modulePath: string): WasmTool {
+        let tool = ExecutorHelper.wasmTools.get(modulePath);
+        if (!tool) {
+            tool = createRequire(modulePath)(modulePath) as WasmTool;
+            ExecutorHelper.wasmTools.set(modulePath, tool);
+        }
+        return tool;
+    }
+
+    /**
+     * Logs the output of a tool and parses it
+     * @param err True if the tool exited with an error
+     * @param stdout Standard output
+     * @param stderr Error output
+     * @param cwd Working directory
+     * @param useStdErr If true, the stderr of the output of the given tool will be used, else stdout will be used
+     * @param cmd The path and name of the tool
+     * @param args Arguments of the tool
+     * @param parser Parser for the output
+     * @param logEmitter Log event emitter
+     */
+    private processToolOutput(err: boolean, stdout: Buffer | string, stderr: Buffer | string, cwd: string | null, useStdErr: boolean, cmd: string, args: string[], parser: ExecutorParser | null, logEmitter?: vscode.EventEmitter<string>): ICheckResult[] {
+        if (stdout) {
+            winston.info(stdout.toString());
+            console.log(stdout);
+        }
+        if (stderr) {
+            winston.info(stderr.toString());
+        }
+        console.log(stderr);
+        if (err && stderr && !useStdErr) {
+            const errorMessage = ['Error while running tool:', cmd, ...args].join(' ');
+            winston.info(errorMessage);
+            if (logEmitter) {
+                logEmitter.fire(errorMessage + '\r\n');
+            }
+            throw new Error(errorMessage);
+        }
+        const message = [cwd + '>Finished running tool:', cmd, ...args].join(' ');
+        winston.info(message);
+        if (logEmitter) {
+            logEmitter.fire([cmd, ...args].join(' ') + '\r\n');
+        }
+
+        let ret: ICheckResult[] = [];
+        if (stdout || (useStdErr && stderr)) {
+            let text = ""
+            if (stdout) {
+                text += stdout.toString()
+            }
+            if (useStdErr && stderr) {
+                text += stderr.toString()
+            }
+            if (logEmitter) {
+                text = text.replace(/\n/g, '\r\n');
+                logEmitter.fire(text + '\r\n');
+            }
+            if (parser) {
+                ret = parser.parse(text);
+            }
+        }
+        winston.info('');
+        if (err && useStdErr && stderr && ret.length === 0) {
+            // The tool failed and its output is not a diagnostic (e.g. tool not found)
+            const errorMessage = `Error while running tool: ${cmd} : ${stderr.toString().trim()}`;
+            winston.error(errorMessage);
+            throw new Error(errorMessage);
+        }
+        return ret;
     }
 
     /**

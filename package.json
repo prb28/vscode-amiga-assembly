@@ -1093,7 +1093,7 @@
 							},
 							"command": {
 								"type": "string",
-								"description": "File with absolute path to the VASM compiler"
+								"description": "File with absolute path to a VASM compiler executable (e.g. \"${config:amiga-assembly.binDir}/vasmm68k_mot\"). If not set, the vasmm68k_mot compiled to WebAssembly bundled with the extension is used"
 							},
 							"args": {
 								"type": "array",
@@ -1111,7 +1111,6 @@
 						},
 						"default": {
 							"enabled": true,
-							"command": "${config:amiga-assembly.binDir}/vasmm68k_mot",
 							"args": [
 								"-m68000",
 								"-Fhunk",
