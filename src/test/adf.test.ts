@@ -9,7 +9,8 @@ import * as chaiAsPromised from 'chai-as-promised';
 import * as path from 'path';
 import { ExecutorHelper, ICheckResult } from '../execHelper';
 import { VASMCompiler } from '../vasm';
-import { instance, when, anything, mock, capture, reset } from '@johanblumenberg/ts-mockito';
+import { instance, when, anything, mock, capture, reset, verify } from '@johanblumenberg/ts-mockito';
+import { ExtensionState } from '../extension';
 import * as fs from 'fs';
 import * as temp from './temp';
 import { Uri } from 'vscode';
@@ -64,6 +65,46 @@ describe("ADFTools test", function () {
          
         expect(args[1].indexOf("Startup") >= 0).to.be.true;
         expect(args[2]).to.be.equal("s");
+    });
+    it("Should use the adftools compiled to WebAssembly when no directory is set", async function () {
+        const adfDiskName = "mydisk.adf";
+        const adfRootDir = path.join(__dirname, "..", "..", "test_files", "debug", "fs-uae", "hd0");
+        when(mockedExecutor.runWasmToolRetrieveOutput(anything(), anything(), anything())).thenResolve("Done.\n");
+        for (const adfTools of [new ADFTools(), new ADFTools(""), new ADFTools(ADFTools.DEFAULT_BUILD_CONFIGURATION.ADFToolsParentDir)]) {
+            adfTools.setTestContext(executor);
+            await adfTools.createBootableADFDiskFromDir(adfDiskName, adfRootDir, "s/*", "**/.*", ["myopt"]);
+        }
+        verify(mockedExecutor.runToolRetrieveStdout(anything(), anything(), anything(), anything(), anything())).never();
+        const wasmDir = path.join(ExtensionState.getCurrent().getResourcesPath(), "wasm");
+        const tools = [0, 1, 2, 3].map((i) => capture(mockedExecutor.runWasmToolRetrieveOutput).byCallIndex(i)[0]);
+        expect(tools).to.be.eql(["adfcreate", "adfinst", "adfmakedir", "adfcopy"].map((t) => path.join(wasmDir, `${t}_wasm.js`)));
+        for (const tool of tools) {
+            expect(fs.existsSync(tool)).to.be.true;
+            expect(fs.existsSync(tool.replace(/\.js$/, ".wasm"))).to.be.true;
+        }
+        const [, args] = capture(mockedExecutor.runWasmToolRetrieveOutput).byCallIndex(3);
+        expect(args[0]).to.be.equal(adfDiskName);
+        expect(args[2]).to.be.equal("s");
+    });
+    it("Should create a bootable disk with the adftools compiled to WebAssembly", async function () {
+        const adfRootDir = path.join(__dirname, "..", "..", "test_files", "debug", "fs-uae", "hd0");
+        const tempDir = temp.mkdirSync("adf wasm & (x)");
+        const adfDiskName = path.join(tempDir, "my disk.adf");
+        await new ADFTools().createBootableADFDiskFromDir(adfDiskName, adfRootDir, "s/*", "**/.*", ["--label=MYDISK"]);
+        const disk = fs.readFileSync(adfDiskName);
+        expect(disk.length).to.be.equal(901120);
+        expect(disk.toString("latin1", 0, 3)).to.be.equal("DOS");
+        expect(disk.includes(Buffer.from("MYDISK"))).to.be.true;
+        expect(disk.includes(Buffer.from("Startup-Sequence"))).to.be.true;
+        expect(disk.includes(fs.readFileSync(path.join(adfRootDir, "s", "Startup-Sequence")))).to.be.true;
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+    it("Should fail when a tool compiled to WebAssembly fails", async function () {
+        const tempDir = temp.mkdirSync("adf-wasm-error");
+        // the parent directory of the disk does not exist
+        const adfDiskName = path.join(tempDir, "missing", "disk.adf");
+        await expect(new ADFTools().createBootableADFDiskFromDir(adfDiskName, "", "", "", ["--label=MYDISK"])).to.be.rejected;
+        fs.rmSync(tempDir, { recursive: true, force: true });
     });
     it("Should catch an error", async function () {
         const rootToolsDir = "rootDir";

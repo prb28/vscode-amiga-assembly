@@ -9,7 +9,8 @@ import { ExtensionState } from "./extension";
  */
 export interface VlinkBuildProperties {
     enabled: boolean;
-    command: string;
+    /** Path of a vlink executable. If not set, the vlink compiled to WebAssembly bundled with the extension is used */
+    command?: string;
     includes: string;
     excludes: string;
     exefilename: string;
@@ -23,9 +24,12 @@ export interface VlinkBuildProperties {
  * Class to manage the VLINK linker
  */
 export class VLINKLinker {
+    /** vlink executable bundled with the extension (vbcc runs it) */
+    static readonly BUNDLED_EXECUTABLE = "${config:amiga-assembly.binDir}/vlink";
+    /** Module of the vlink compiled to WebAssembly, in the resources folder */
+    static readonly WASM_MODULE = path.join("wasm", "vlink_wasm.js");
     static readonly DEFAULT_BUILD_CURRENT_FILE_CONFIGURATION = <VlinkBuildProperties>{
         enabled: true,
-        command: "${config:amiga-assembly.binDir}/vlink",
         createStartupSequence: true,
         createExeFileParentDir: true,
         exefilename: "../uae/dh0/myprogram",
@@ -36,7 +40,6 @@ export class VLINKLinker {
     };
     static readonly DEFAULT_BUILD_CONFIGURATION = <VlinkBuildProperties>{
         enabled: true,
-        command: "${config:amiga-assembly.binDir}/vlink",
         includes: "*.{s,S,asm,ASM}",
         excludes: "",
         createStartupSequence: true,
@@ -86,7 +89,6 @@ export class VLINKLinker {
         if (entrypoint) {
             entrypoint = substituteVariables(entrypoint, true);
         }
-        const vlinkExecutableName: string = substituteVariables(conf.command, true, { extensionState: ExtensionState.getCurrent() });
         const confArgs = conf.args.map(a => substituteVariables(a, true));
         const objectPathNames: string[] = [];
         let entrypointNoExt: string | undefined = "empty";
@@ -109,7 +111,20 @@ export class VLINKLinker {
             throw new Error(`Entry point ${entrypoint} not found in the provided files`);
         }
         const args: Array<string> = confArgs.concat(['-o', path.join(buildDir.fsPath, exeFilepathname)]).concat(objectPathNames);
+        if (this.usesWasm(conf)) {
+            const wasmModule = path.join(ExtensionState.getCurrent().getResourcesPath(), VLINKLinker.WASM_MODULE);
+            return this.executor.runWasmTool(wasmModule, args, workspaceRootDir.fsPath, true, this.parser, logEmitter);
+        }
+        const vlinkExecutableName: string = substituteVariables(conf.command ?? "", true, { extensionState: ExtensionState.getCurrent() });
         return this.executor.runTool(args, workspaceRootDir.fsPath, "warning", true, vlinkExecutableName, undefined, true, this.parser, undefined, logEmitter);
+    }
+
+    /**
+     * Checks if the vlink compiled to WebAssembly is used: when no command is set
+     * @param conf Configuration
+     */
+    usesWasm(conf: VlinkBuildProperties): boolean {
+        return !conf.command?.trim();
     }
 
     /**

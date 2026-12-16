@@ -89,6 +89,7 @@ describe("VASM Tests", function () {
           anything()
         )
       ).thenResolve([]);
+      when(executorLinker.runWasmTool(anything(), anything(), anything(), anything(), anything(), anything())).thenResolve([]);
       spiedLinker = spy(compiler.linker);
       when(spiedLinker.mayLink(anything())).thenReturn(true);
     });
@@ -271,7 +272,7 @@ describe("VASM Tests", function () {
           resolve(document);
         })
       );
-      await compiler.buildWorkspace(undefined, NATIVE_BUILD_CONFIGURATION);
+      await compiler.buildWorkspace(undefined, NATIVE_BUILD_CONFIGURATION, { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: VLINKLinker.BUNDLED_EXECUTABLE });
       verify(
         executorCompiler.runTool(
           anything(),
