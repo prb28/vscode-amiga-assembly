@@ -109,3 +109,38 @@ jobs:
           name: vsix
       - name: Publish to Open VSX
         run: npx --yes $OVSX publish "$(ls *.vsix)" --trusted-publishing
+
+  # Puts the published .vsix on the GitHub release of the tag, created if missing
+  # (title "Amiga Assembly", notes = the CHANGELOG.md section of the version).
+  github-release:
+    needs: [marketplace, openvsx]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: vsix
+          path: vsix
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRE_RELEASE: ${{ inputs.pre_release }}
+        run: |
+          vsix=$(ls vsix/*.vsix)
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$vsix" --clobber
+            gh release edit "$TAG" --prerelease="$PRE_RELEASE"
+          else
+            awk -v header="### [$TAG]" '
+              index($0, "### [") == 1 { if (found) exit; found = (index($0, header) == 1) }
+              found { print }
+            ' CHANGELOG.md > notes.md
+            [ -s notes.md ] || echo "Amiga Assembly $TAG" > notes.md
+            gh release create "$TAG" "$vsix" --verify-tag --title "Amiga Assembly" \
+              --notes-file notes.md --prerelease="$PRE_RELEASE"
+          fi
