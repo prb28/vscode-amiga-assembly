@@ -75,9 +75,9 @@
 				"filesystem=rw,dh0:${workspaceFolder}/uae/dh0"
 			],
 			"windows": {
-				"command": "${workspaceFolder}/emulator/winuae/winuae64.exe",
+				"command": "C:/Program Files/WinUAE/winuae64.exe",
 				"options": {
-					"cwd": "${workspaceFolder}/emulator/winuae"
+					"cwd": "C:/Program Files/WinUAE"
 				}
 			},
 			"dependsOn": "amigaassembly: build",

@@ -24,7 +24,16 @@
             "remoteProgram": "SYS:gencop",
             "emulatorType": "winuae6",
             // Path of the official WinUAE 6.1 or later: https://www.winuae.net
-            "emulatorBin": "${workspaceFolder}/emulator/winuae/winuae64.exe",
+            // Default installation paths: change them if WinUAE is installed elsewhere
+            "windows": {
+                "emulatorBin": "C:/Program Files/WinUAE/winuae64.exe"
+            },
+            "osx": {
+                "emulatorBin": "/Applications/WinUAE.app"
+            },
+            "linux": {
+                "emulatorBin": "${userHome}/Applications/WinUAE-6.1.0-x86_64.AppImage"
+            },
             "emulatorArgs": [
                 "-s",
                 "filesystem=rw,dh0:${workspaceFolder}/uae/dh0",
