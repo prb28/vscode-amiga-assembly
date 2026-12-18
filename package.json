@@ -741,6 +741,20 @@
 						}
 					},
 					{
+						"label": "Amiga-Assembly: WinUAE 6.1 Attach",
+						"description": "A new configuration to attach to the official WinUAE 6.1 or later, started with its GDB server (-s use_gui=no -s debugging_features=gdbserver -s gdb_port=2345).",
+						"body": {
+							"type": "amiga-assembly",
+							"request": "attach",
+							"name": "WinUAE 6.1 Attach",
+							"stopOnEntry": true,
+							"program": "^\"\\${workspaceFolder\\}/uae/dh0/myprogram\"",
+							"emulatorType": "winuae6",
+							"serverName": "localhost",
+							"serverPort": 2345
+						}
+					},
+					{
 						"label": "Amiga-Assembly: WinUAE Run",
 						"description": "A new configuration to launch a program in WinUAE.",
 						"body": {

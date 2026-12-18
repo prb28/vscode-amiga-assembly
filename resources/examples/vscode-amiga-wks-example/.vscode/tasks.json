@@ -47,6 +47,42 @@
 				"$vasm"
 			],
 			"label": "amigaassembly: compile current file"
+		},
+		{
+			// Builds the program, then starts WinUAE 6.1 or later with its GDB server on port 2345,
+			// for the "WinUAE 6.1 Attach" launch configuration.
+			// The startup-sequence of uae/dh0 runs gencop, then quits WinUAE.
+			"label": "Start WinUAE 6.1 with GDB server",
+			"type": "process",
+			// Path of the official WinUAE 6.1 or later: https://www.winuae.net
+			"command": "${workspaceFolder}/emulator/winuae/winuae64.exe",
+			"osx": {
+				"command": "/Applications/WinUAE.app/Contents/MacOS/winuae"
+			},
+			"linux": {
+				"command": "${userHome}/Applications/WinUAE-6.1.0-x86_64.AppImage"
+			},
+			// Same options as the extension when it starts WinUAE: no GUI, so that the configuration
+			// comes from the command line only
+			"args": [
+				"-s",
+				"use_gui=no",
+				"-s",
+				"debugging_features=gdbserver",
+				"-s",
+				"gdb_port=2345",
+				"-s",
+				"filesystem=rw,dh0:${workspaceFolder}/uae/dh0"
+			],
+			"windows": {
+				"command": "${workspaceFolder}/emulator/winuae/winuae64.exe",
+				"options": {
+					"cwd": "${workspaceFolder}/emulator/winuae"
+				}
+			},
+			"dependsOn": "amigaassembly: build",
+			"isBackground": true,
+			"problemMatcher": []
 		}
 	]
 }

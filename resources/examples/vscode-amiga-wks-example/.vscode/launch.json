@@ -32,6 +32,19 @@
             "preLaunchTask": "amigaassembly: build"
         },
         {
+            // WinUAE 6.1 or later must be running with its GDB server: run the task "Start WinUAE 6.1 with GDB server"
+            // (winuae64.exe -s use_gui=no -s debugging_features=gdbserver -s gdb_port=2345 -s filesystem=rw,dh0:<workspace>/uae/dh0)
+            // The debugger attaches to gencop if it is running, or waits for it to be started in the Amiga.
+            "type": "amiga-assembly",
+            "request": "attach",
+            "name": "WinUAE 6.1 Attach",
+            "stopOnEntry": true,
+            "program": "${workspaceFolder}/uae/dh0/gencop",
+            "emulatorType": "winuae6",
+            "serverName": "localhost",
+            "serverPort": 2345
+        },
+        {
             "type": "amiga-assembly",
             "request": "launch",
             "name": "FS-UAE Debug",
