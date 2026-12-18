@@ -1055,7 +1055,8 @@
 			"debug": [
 				{
 					"id": "disassembledMemory",
-					"name": "DISASSEMBLED MEMORY"
+					"name": "DISASSEMBLED MEMORY",
+					"icon": "$(file-binary)"
 				}
 			]
 		},
