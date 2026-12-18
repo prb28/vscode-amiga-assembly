@@ -36,6 +36,10 @@ export class DisassembledMemoryDataProvider implements vscode.TreeDataProvider<V
         }
         this.refresh();
     }
+    clear(): void {
+        this.currentValues = undefined;
+        this.refresh();
+    }
 }
 
 export class ViewLineItem extends vscode.TreeItem {

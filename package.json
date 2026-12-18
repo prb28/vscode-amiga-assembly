@@ -1278,7 +1278,7 @@
 		"@vscode/debugadapter": "^1.68.0",
 		"@vscode/debugprotocol": "^1.68.0",
 		"glob": "^14.0.2",
-		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.3/uae-dap-1.2.0-winuae6.3.tgz",
+		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.5/uae-dap-1.2.0-winuae6.5.tgz",
 		"winston": "^3.19.0",
 		"winston-transport": "^4.9.0"
 	},

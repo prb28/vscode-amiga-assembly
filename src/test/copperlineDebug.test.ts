@@ -229,6 +229,14 @@ describe('Copperline DISASSEMBLED MEMORY', () => {
         }
     });
 
+    it('does not fill the view with a reply that comes after the end of the session', async () => {
+        const { instance, shown } = tracker(replyAt(() => '0x00c00000'));
+        instance.onDidSendMessage(stopped());
+        instance.onWillStopSession();
+        await settle();
+        expect(shown).to.deep.equal([]);
+    });
+
     it('disassembles 25 instructions from the PC at a stop', async () => {
         const { instance, requests, shown } = tracker(replyAt(() => '0x00c00000'));
         instance.onDidSendMessage(stopped());
