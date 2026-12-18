@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-### [Unreleased]
+### [1.9.2] - pre-release
 - The build uses `vasmm68k_mot`, `vlink` and the adftools compiled to WebAssembly by default: they run inside VS Code, without starting a process. Set `command` in the `vasm` / `vlink` configuration of the `amigaassembly` task, or `ADFToolsParentDir` in its `adfgenerator` configuration, to use executables, as before (existing tasks that set them keep the executables)
 - Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux x64 and macOS Apple Silicon: `emulatorType: "winuae6"`, with the path of WinUAE in `emulatorBin`. The copper thread is only available with the bundled emulators
 

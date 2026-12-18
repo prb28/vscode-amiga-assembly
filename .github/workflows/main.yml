@@ -159,7 +159,7 @@ jobs:
           node-version: 24.x
       - run: npm ci
       - name: Install vsce
-        run: npm install -g vsce
+        run: npm install -g @vscode/vsce@4.1.1
       - run: npm run vscode:prepublish
       - run: vsce package
       - uses: actions/upload-artifact@v6

@@ -1254,8 +1254,7 @@
 		"lint": "eslint -f json src --ext ts > lint-report.json",
 		"test": "node ./out/test/runTest.js",
 		"test:grammar": "node -r ./scripts/build/globDefaultExport.js node_modules/vscode-tmgrammar-test/dist/unit.js \"test_files/grammar/*.s\"",
-		"package": "vsce package",
-		"publish": "vsce publish"
+		"package": "npx --yes @vscode/vsce@4.1.1 package"
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",

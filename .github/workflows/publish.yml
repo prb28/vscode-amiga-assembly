@@ -1,0 +1,111 @@
+# Publishes the extension to the VS Code Marketplace and Open VSX.
+# Started by hand only: Actions > Publish > Run workflow, on the tag of the version
+# (or: gh workflow run publish.yml --ref 1.9.2 -f dry_run=false [-f pre_release=false]).
+# Authentication is Trusted Publishing (OIDC), without stored token: the policies on the
+# Marketplace and on open-vsx.org name this file, do not rename it.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build the .vsix without publishing it'
+        type: boolean
+        default: true
+      pre_release:
+        description: 'Pre-release (uncheck for a stable version, with a version number higher than the last pre-release)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  VSCE: '@vscode/vsce@4.1.1'
+  OVSX: 'ovsx@1.5.0'
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+      - name: Check the version
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "package.json version: $version, ref: $REF_TYPE $REF_NAME"
+          if [ "$REF_TYPE" != tag ] || [ "$REF_NAME" != "$version" ]; then
+            if [ "$DRY_RUN" = true ]; then
+              echo "::warning::Not the tag $version: this run could not publish"
+            else
+              echo "::error::Publishing needs the tag $version (run the workflow on the tag, not on a branch)"
+              exit 1
+            fi
+          fi
+      - run: npm ci
+      - name: Package
+        env:
+          PRE_RELEASE: ${{ inputs.pre_release }}
+        run: |
+          if [ "$PRE_RELEASE" = true ]; then
+            npx --yes $VSCE package --pre-release
+          else
+            npx --yes $VSCE package
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: vsix
+          path: ./*.vsix
+          if-no-files-found: error
+
+  marketplace:
+    needs: package
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+      - uses: actions/download-artifact@v7
+        with:
+          name: vsix
+      - name: Publish to the VS Code Marketplace
+        env:
+          PRE_RELEASE: ${{ inputs.pre_release }}
+        run: |
+          vsix=$(ls *.vsix)
+          if [ "$PRE_RELEASE" = true ]; then
+            npx --yes $VSCE publish --oidc --packagePath "$vsix" --pre-release
+          else
+            npx --yes $VSCE publish --oidc --packagePath "$vsix"
+          fi
+
+  openvsx:
+    needs: package
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Install Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+      - uses: actions/download-artifact@v7
+        with:
+          name: vsix
+      - name: Publish to Open VSX
+        run: npx --yes $OVSX publish "$(ls *.vsix)" --trusted-publishing
