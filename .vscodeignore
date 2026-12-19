@@ -44,3 +44,4 @@ resources/examples/vscode-amiga-wks-example/uae/dh0/gencop
 dist/bin/winuae/winuaebootlog.txt
 dist/bin/winuae/*.uss
 eslint.config.mjs
+.claude-notes/**
