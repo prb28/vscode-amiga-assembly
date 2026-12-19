@@ -1,0 +1,23 @@
+{
+    "compilerOptions": {
+        "module": "esnext",
+        "target": "es2022",
+        "lib": ["es2022", "dom"],
+        "sourceMap": true,
+        "jsx": "react-jsx",
+        "jsxImportSource": "preact",
+        "moduleResolution": "node",
+        "rootDir": "..",
+        "strict": false,
+        "strictBindCallApply": true,
+        "skipLibCheck": true,
+        "types": ["node"],
+        "allowSyntheticDefaultImports": true,
+        "baseUrl": ".",
+        "paths": {
+            "react": ["../../../node_modules/preact/compat/"],
+            "react-dom": ["../../../node_modules/preact/compat/"]
+        }
+    },
+    "include": ["**/*.ts", "**/*.tsx"]
+}

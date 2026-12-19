@@ -172,6 +172,22 @@ describe('Copperline integration', function () {
         await until(() => terminated.has(id) ? true : undefined, 'launch termination');
     });
 
+    it('profiles a running program, and resumes it', async () => {
+        const config = { ...configuration('launch', { factory: true, headless: true, cwd: directory }), stopOnEntry: true };
+        expect(await vscode.debug.startDebugging(undefined, config)).to.equal(true);
+        await stopped();
+        await vscode.commands.executeCommand('workbench.action.debug.continue');
+        await until(() => requests.find(request => request.command === 'continue'), 'the program to run');
+        const cursor = events.length;
+        const uri = await vscode.commands.executeCommand<vscode.Uri>('amiga-assembly.profile-frame');
+        expect(uri, 'profile').not.to.equal(undefined);
+        const profile = JSON.parse(fs.readFileSync(uri.fsPath, 'utf8'));
+        expect(profile.samples.length).to.be.greaterThan(100);
+        expect(profile.nodes.some((node: { callFrame: { url: string } }) => node.callFrame.url.endsWith('program.s'))).to.equal(true);
+        await stopped(cursor);
+        await until(() => requests.filter(request => request.command === 'continue').length === 2 ? true : undefined, 'the program to resume');
+    });
+
     for (const connection of ['controlInfo', 'address']) {
         it(`attaches with ${connection} and leaves the emulator alive on disconnect`, async () => {
             const info = await startEmulator();

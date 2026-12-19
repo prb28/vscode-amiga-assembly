@@ -1,0 +1,94 @@
+.summary {
+	--free-bus: rgba(128, 128, 128, 0.22);
+	flex-shrink: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 10px;
+}
+
+.tile,
+.shares {
+	box-sizing: border-box;
+	padding: 8px 12px;
+	border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border, transparent));
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background);
+	color: var(--vscode-foreground);
+	font-family: var(--vscode-font-family);
+	font-size: 12px;
+	text-align: left;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 150px;
+	max-width: 260px;
+}
+
+button.tile {
+	cursor: pointer;
+}
+
+button.tile:hover {
+	border-color: var(--vscode-focusBorder);
+}
+
+.label {
+	color: var(--vscode-descriptionForeground);
+}
+
+.value {
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.name {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	font-family: var(--vscode-editor-font-family);
+}
+
+.swatch {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 5px;
+	border-radius: 2px;
+}
+
+.shares {
+	flex: 1 1 300px;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 5px;
+}
+
+.bar {
+	display: flex;
+	gap: 2px;
+	height: 12px;
+}
+
+.bar > span {
+	flex-basis: 0;
+	min-width: 2px;
+	border-radius: 2px;
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 2px 14px;
+	color: var(--vscode-descriptionForeground);
+}
+
+.shares b {
+	color: var(--vscode-foreground);
+	font-weight: 600;
+}

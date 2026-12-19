@@ -61,4 +61,44 @@ const config = {
         }),
     ],
 };
-module.exports = config;
+
+/** Webview of the profiles @type {import('webpack').Configuration}*/
+const profilerViewerConfig = {
+    name: 'profilerViewer',
+    target: 'web',
+    entry: './src/profiler/viewer/client/client.tsx',
+    output: {
+        path: path.resolve(__dirname, 'dist'),
+        filename: 'profilerViewer.js',
+    },
+    // no 'eval' source map: the webview forbids it
+    devtool: 'source-map',
+    resolve: {
+        extensions: ['.ts', '.tsx', '.js'],
+        alias: {
+            react: 'preact/compat',
+            'react-dom': 'preact/compat',
+            'react/jsx-runtime': 'preact/jsx-runtime',
+        },
+    },
+    performance: { hints: false },
+    module: {
+        rules: [
+            {
+                test: /\.tsx?$/,
+                loader: 'ts-loader',
+                options: { configFile: path.resolve(__dirname, 'src/profiler/viewer/tsconfig.json') },
+            },
+            {
+                test: /\.css$/,
+                use: [
+                    'style-loader',
+                    { loader: 'css-loader', options: { importLoaders: 1, modules: { auto: /\.module\.css$/i } } },
+                ],
+            },
+            { test: /\.svg$/, loader: 'svg-inline-loader' },
+            { test: /\.(vert|frag|md)$/, loader: 'raw-loader' },
+        ],
+    },
+};
+module.exports = [config, profilerViewerConfig];

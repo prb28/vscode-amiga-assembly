@@ -14,6 +14,7 @@ import { FileProxy } from '../fsProxy';
 import path = require('path');
 import { VASMCompiler } from '../vasm';
 import { VLINKLinker } from '../vlink';
+import { PROFILE_REQUEST } from '../profiler/profileCommand';
 
 // Opt in with UAE_INTEGRATION=1: the test starts the emulator bundled with uae-dap.
 describe('WinUAE Integration test', () => {
@@ -119,8 +120,22 @@ describe('WinUAE Integration test', () => {
                 return Promise.all([
                     dc.configurationSequence(),
                     dc.launch(launchArgs),
-                    dc.assertStoppedLocation('entry', { line: 21 })
+                    dc.assertStoppedLocation('entry', { line: 58 })
                 ]);
+            });
+            it('should profile frames', async function () {
+                this.timeout(30000);
+                const output = path.join(tempDir, 'profile');
+                const { body } = await dc.customRequest(PROFILE_REQUEST, { frames: 2, output });
+                expect(body.file).to.equal(`${output}.amigaprofile`);
+                const profile = JSON.parse(fs.readFileSync(body.file, 'utf8'));
+                expect(profile.numFrames).to.equal(2);
+                expect(profile.summary.frames).to.equal(2);
+                expect(profile.summary.cpu.work).to.be.greaterThan(0);
+                const files = profile.firstFrame.nodes.map((n: { callFrame: { url: string } }) => path.basename(n.callFrame.url));
+                // The capture begins at the next frame: the routine being run depends on the emulator
+                expect(files).to.include('gencop.s');
+                expect(fs.existsSync(`${output}_01.amigaprofile`)).to.equal(true);
             });
         }
     });

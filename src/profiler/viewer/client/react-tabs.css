@@ -1,0 +1,40 @@
+.react-tabs__tab-list {
+	border-bottom: 1px solid var(--vscode-panel-border);
+	margin: 0 0 6px;
+	padding: 0;
+	flex-grow: 1;
+	white-space: nowrap;
+}
+
+.react-tabs__tab {
+	display: inline-block;
+	position: relative;
+	bottom: -1px;
+	padding: 6px 12px;
+	border-bottom: 2px solid transparent;
+	color: var(--vscode-panelTitle-inactiveForeground);
+	list-style: none;
+	cursor: pointer;
+}
+
+.react-tabs__tab:hover {
+	color: var(--vscode-panelTitle-activeForeground);
+}
+
+.react-tabs__tab--selected {
+	border-bottom-color: var(--vscode-panelTitle-activeBorder);
+	color: var(--vscode-panelTitle-activeForeground);
+}
+
+.react-tabs__tab:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: -2px;
+}
+
+.react-tabs__tab-panel {
+	display: none;
+}
+
+.react-tabs__tab-panel--selected {
+	display: block;
+}

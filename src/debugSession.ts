@@ -13,6 +13,14 @@ import { VASMCompiler } from './vasm';
 import * as fs from 'fs';
 import { VasmSourceConstantResolver } from 'uae-dap/out/src/vasm';
 import { SourceConstantResolver } from 'uae-dap/out/src/variableManager';
+import { parseHunksFromFile } from 'uae-dap/out/src/amigaHunkParser';
+import { parseVlinkMappingsFile } from 'uae-dap/out/src/vlinkMappingsParser';
+import { Threads } from 'uae-dap/out/src/hardware';
+import * as path from 'path';
+import { captureProfile, readMemory } from './profiler/capture';
+import { ProfileBuilder, profileFiles } from './profiler/profileBuilder';
+import { PROFILE_REQUEST, ProfileRequestArguments } from './profiler/profileCommand';
+import { ProgramSymbols } from './profiler/programSymbols';
 
 /**
  * Reads the constants (EQU / =) of the sources with vasm, as uae-dap does.
@@ -145,6 +153,11 @@ export class DebugSession extends Base {
     /** Current memory display pc */
     protected currentMemoryViewPc = -1;
     protected dataBreakpointStorage = new DataBreakpointSizesStorage();
+    /** Program of the session, for the profiler */
+    private program?: string;
+    private mappings?: string;
+    private running = false;
+    private profiling = false;
 
     protected async onCpuFrame(address: number): Promise<void> {
         super.onCpuFrame(address);
@@ -170,6 +183,87 @@ export class DebugSession extends Base {
         args: LaunchRequestArguments
     ): Promise<void> {
         return super.launchRequest(response, prepareLaunchRequestArgs(args));
+    }
+
+    protected async launchOrAttach(
+        response: DebugProtocol.Response,
+        args: BaseLaunchRequestArguments,
+        startEmulator?: boolean,
+        debug?: boolean
+    ): Promise<void> {
+        this.program = args.program;
+        this.mappings = args.mappings;
+        return super.launchOrAttach(response, args, startEmulator, debug);
+    }
+
+    // The emulator can only be asked for a profile when it is stopped: its state is followed
+
+    protected configurationDoneRequest(response: DebugProtocol.ConfigurationDoneResponse): void {
+        this.running = !this.stopOnEntry;
+        super.configurationDoneRequest(response);
+    }
+
+    protected async continueRequest(response: DebugProtocol.ContinueResponse): Promise<void> {
+        this.running = true;
+        return super.continueRequest(response);
+    }
+
+    protected sendStoppedEvent(threadId: number, reason: string, preserveFocusHint?: boolean): void {
+        this.running = false;
+        super.sendStoppedEvent(threadId, reason, preserveFocusHint);
+    }
+
+    protected async customRequest(command: string, response: DebugProtocol.Response, args: unknown): Promise<void> {
+        if (command === PROFILE_REQUEST) {
+            return this.handleAsyncRequest(response, async () => {
+                response.body = { file: await this.profile(args as ProfileRequestArguments) };
+            });
+        }
+        return super.customRequest(command, response, args);
+    }
+
+    /**
+     * Captures a profile and writes its files. A running program is stopped during the capture.
+     * @returns the file to open
+     */
+    private async profile({ frames, output }: ProfileRequestArguments): Promise<string> {
+        if (this.profiling) {
+            throw new Error('A profile is already being captured.');
+        }
+        this.profiling = true;
+        const resume = this.running;
+        try {
+            let capture;
+            const fastCode = new Map<number, Buffer>();
+            const hunks = this.mappings
+                ? await parseVlinkMappingsFile(this.mappings)
+                : await parseHunksFromFile(this.program ?? '');
+            if (resume) {
+                await this.gdb.pause(Threads.CPU);
+            }
+            try {
+                capture = await captureProfile(this.gdb, frames);
+                const { segments } = new ProgramSymbols(hunks, capture.sections);
+                for (const { address, size, code } of segments) {
+                    if (code && !capture.readMemory(address, size)) {
+                        fastCode.set(address, await readMemory(this.gdb, address, size));
+                    }
+                }
+            } finally {
+                if (resume) {
+                    await this.gdb.continueExecution(Threads.CPU);
+                }
+            }
+            const symbols = new ProgramSymbols(hunks, capture.sections, this.program && path.dirname(this.program));
+            const builder = new ProfileBuilder(capture, symbols, fastCode);
+            const profiles = builder.build();
+            for (const [name, content] of profileFiles(profiles, path.basename(output), builder.summarize(profiles))) {
+                await fs.promises.writeFile(path.join(path.dirname(output), name), content);
+            }
+            return `${output}.amigaprofile`;
+        } finally {
+            this.profiling = false;
+        }
     }
 
     /**

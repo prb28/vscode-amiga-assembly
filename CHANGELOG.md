@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### [1.9.2] - pre-release
 - The build uses `vasmm68k_mot`, `vlink` and the adftools compiled to WebAssembly by default: they run inside VS Code, without starting a process. Set `command` in the `vasm` / `vlink` configuration of the `amigaassembly` task, or `ADFToolsParentDir` in its `adfgenerator` configuration, to use executables, as before (existing tasks that set them keep the executables)
 - Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux x64 and macOS Apple Silicon: `emulatorType: "winuae6"`, with the path of WinUAE in `emulatorBin`. The copper thread is only available with the bundled emulators
+- Profiler: during a debug session, the commands `Amiga Assembly: Profile a frame` and `Profile several frames...` (also in the debug toolbar) show where the time of a frame goes: flame graph of the routines, cost of each instruction, use of the bus, blits, copper list, registers and memory. The costs are also shown in the source files. It works with the bundled WinUAE and FS-UAE, and with Copperline (shown by the profile viewer of VS Code; 1.4.0 or later recommended, older versions can capture fewer frames than asked); the official WinUAE 6.1 has no profiler
+  - The time spent to wait for the blitter, or for the next frame, is separated from the work: these loops are found in any program, without any setting, and the time left in the frame is shown
+  - The `Compare` tab shows the differences with an older profile, for each routine and each line
+  - The viewer comes from [vscode-amiga-debug](https://github.com/BartmanAbyss/vscode-amiga-debug) by Bartman/Abyss
+- The example workspace is now a small demo with the blitter, sprites, the copper, audio DMA and an interrupt, to try the debugger and the profiler: existing projects are not changed
 
 ### [1.9.1] - 2026-11-22
 - [Pull #387](https://github.com/prb28/vscode-amiga-assembly/pull/387) Copperline: memory formats and the DISASSEMBLED MEMORY view - (from LinuxJedi)

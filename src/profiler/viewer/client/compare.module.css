@@ -1,0 +1,138 @@
+.compare,
+.empty {
+	padding: 10px 4px;
+	overflow: auto;
+	font-family: var(--vscode-font-family);
+	font-size: 12px;
+	color: var(--vscode-foreground);
+}
+
+.empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+}
+
+.button {
+	padding: 4px 10px;
+	border: 1px solid var(--vscode-button-border, transparent);
+	border-radius: 3px;
+	background: var(--vscode-button-background, #0078d4);
+	color: var(--vscode-button-foreground, #fff);
+	font: inherit;
+	cursor: pointer;
+}
+
+.button:hover {
+	background: var(--vscode-button-hoverBackground, #026ec1);
+}
+
+.button:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 2px;
+}
+
+.title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 12px;
+	margin-bottom: 10px;
+}
+
+.tiles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.tile {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 150px;
+	padding: 8px 12px;
+	border: 1px solid var(--vscode-editorWidget-border, transparent);
+	border-radius: 6px;
+	background: var(--vscode-editorWidget-background);
+}
+
+.label,
+.same {
+	color: var(--vscode-descriptionForeground);
+}
+
+.value {
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+.better {
+	color: var(--vscode-testing-iconPassed, #2ea043);
+	white-space: nowrap;
+}
+
+.worse {
+	color: var(--vscode-errorForeground, #f85149);
+	white-space: nowrap;
+}
+
+.swatch {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 5px;
+	border-radius: 2px;
+}
+
+.table {
+	margin-bottom: 18px;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.table th {
+	padding: 2px 12px;
+	font-weight: 600;
+	text-align: right;
+	color: var(--vscode-descriptionForeground);
+}
+
+.table th[colspan] {
+	text-align: center;
+}
+
+.table td {
+	padding: 3px 12px;
+	border-top: 1px solid var(--vscode-editorWidget-border, transparent);
+	text-align: right;
+	white-space: nowrap;
+}
+
+.table th:first-child,
+.table td:first-child,
+.table td:last-child {
+	text-align: left;
+}
+
+.table thead tr + tr th:first-child {
+	text-align: right;
+}
+
+.table tbody tr:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.table .code {
+	max-width: 420px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-family: var(--vscode-editor-font-family);
+}
+
+.table a {
+	color: var(--vscode-textLink-foreground);
+}

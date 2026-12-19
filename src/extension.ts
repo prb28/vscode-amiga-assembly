@@ -29,6 +29,8 @@ import { WorkspaceManager } from './workspaceManager';
 import { DataBreakpointSizesStorage } from './breakpointStorage';
 import { NumberFormat, VariableDisplayFormatRequest } from 'uae-dap';
 import { createBltconHelperPanel } from './bltconHelper';
+import { ProfileAnnotations } from './profiler/profileAnnotations';
+import { registerProfiler } from './profiler/profileCommand';
 import { CopperlineConfigurationProvider, CopperlineDebugAdapterTrackerFactory, checkCopperlineAdapterExists, createCopperlineDebugAdapter } from './copperlineDebug';
 import { createWinUae6DebugAdapter, WinUae6ConfigurationProvider } from './winuae6Debug';
 
@@ -566,6 +568,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
     winston.info("------> done");
 
     context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('disassembly', new DisassemblyContentProvider()));
+    registerProfiler(context, new ProfileAnnotations());
     // IFF view
     if (vscode.window.registerWebviewPanelSerializer) {
         // Make sure we register a serializer in activation event
