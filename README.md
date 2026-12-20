@@ -300,4 +300,6 @@ The assembly language will be formatted with the standard shortcuts :
 See the [WIKI](https://github.com/prb28/vscode-amiga-assembly/wiki) for detailed credits.
 
 ## Misc License
+The licenses of the bundled third party code are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The profile viewer comes from [vscode-amiga-debug](https://github.com/BartmanAbyss/vscode-amiga-debug) by Bartman/Abyss (GPL-3.0).
+
 Amiga and the boing ball are licensed by [Cloanto Coporation](https://cloanto.com)

@@ -149,7 +149,7 @@ export const CpuProfileLayout: FunctionComponent<{
 
 	const onClickFrame = useCallback((event: JSX.TargetedMouseEvent<HTMLImageElement>) => {
 		const fr = parseInt(event.currentTarget.getAttribute('data'));
-		if(MODELS.length >= fr)
+		if(MODELS.length > fr)
 			setFrame(fr);
 		setOrigin(undefined);
 	}, [setFrame]);

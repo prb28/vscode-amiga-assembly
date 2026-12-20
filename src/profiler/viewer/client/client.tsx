@@ -67,12 +67,25 @@ async function Profiler() {
 			const split = obj as IAmigaProfileSplit;
 			for(let i = 1; i < split.numFrames; i++) {
 				const url = PROFILE_URL.replace('.amigaprofile', `_${i.toString().padStart(2, '0')}.amigaprofile`);
-				console.time('fetch');
-				const response = await fetch(url);
-				console.timeEnd('fetch');
-				console.time('json');
-				PROFILES[i] = { screenshot: split.screenshots[i], ...await response.json() as ICpuProfileRaw };
-				console.timeEnd('json');
+				try {
+					console.time('fetch');
+					const response = await fetch(url);
+					console.timeEnd('fetch');
+					if(!response.ok)
+						throw new Error(`${response.status} ${response.statusText}`);
+					console.time('json');
+					const profile = await response.json() as ICpuProfileRaw;
+					console.timeEnd('json');
+					PROFILES[i] = { screenshot: split.screenshots[i], ...profile };
+				} catch(e) {
+					// the memory of a frame comes from the one before: the next frames cannot be shown either
+					const frames = i + 1 < split.numFrames ? `Frames ${i + 1} to ${split.numFrames}` : `Frame ${i + 1}`;
+					VsCodeApi.postMessage<IErrorMessage>({
+						type: 'error',
+						text: `${frames} of the profile cannot be shown. Failed to load ${decodeURIComponent(url).replace(/^.*\//, '')}: ${(e as Error).message}`
+					});
+					break;
+				}
 				const memory = GetMemory(MODELS[i-1].memory, PROFILES[i-1].$amiga.dmaRecords);
 				MODELS[i] = buildModel(PROFILES[i], memory);
 				MODELS[i].duration = MODELS[0].duration;

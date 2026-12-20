@@ -10,7 +10,7 @@ import { Memory, Blit, GetBlits, GetMemoryAfterDma, Copper, GetCopper } from './
 import { DmaRecord } from '../backend/profile_types';
 import { frameDuration } from './display';
 
-import { Base64Decoder } from 'base64-encoding';
+const decodeBase64 = (text: string) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
 
 /**
  * Category of call frames. Grouped into system, modules, and user code.
@@ -341,8 +341,8 @@ export const buildModel = (profile: ICpuProfileRaw, memory?: Memory): IProfileMo
 
 		// decode memory to binary
 		if(model.base.chipMem) {
-			const chipMem = new Base64Decoder().decode(model.base.chipMem);
-			const bogoMem = new Base64Decoder().decode(model.base.bogoMem);
+			const chipMem = decodeBase64(model.base.chipMem);
+			const bogoMem = decodeBase64(model.base.bogoMem);
 			model.memory = new Memory(chipMem, bogoMem);
 		}
 	}

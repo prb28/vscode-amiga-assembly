@@ -45,3 +45,4 @@ dist/bin/winuae/winuaebootlog.txt
 dist/bin/winuae/*.uss
 eslint.config.mjs
 .claude-notes/**
+dist/*.map
