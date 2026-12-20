@@ -18,6 +18,7 @@ export interface DmaRecord {
 	type?: number;
 	extra?: number;
 	intlev?: number;
+	missing?: boolean; // not recorded by the emulator (FS-UAE)
 	end?: boolean;
 }
 

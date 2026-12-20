@@ -259,6 +259,9 @@ class GfxResourceDropdown extends DropdownComponent<GfxResourceWithPayload> {
 	public static defaultProps = { optionComponent: GfxResourceItem, menuClassName: styles.gfxresource_menu, ...DropdownComponent.defaultProps };
 }
 
+/** Start of the name of the screens found in the copper lists */
+const COPPER_SCREEN = '*Copper';
+
 // store state because component will get unmounted when tab switches
 interface IState {
 	bitmap?: GfxResourceWithPayload;
@@ -272,6 +275,8 @@ export const GfxResourcesView: FunctionComponent<{
 	time: number;
 }> = ({ frame, time }) => {
 	const copper = MODELS[frame].copper;
+	// the memory, the palette and the overlays at the time cursor: at the end of the frame until it is moved
+	const shownTime = time === 0 ? DmaCyclesToCpuCycles(NR_DMA_REC_HPOS * NR_DMA_REC_VPOS) : time;
 	const bitmaps = useMemo(() => {
 		const bitmaps: GfxResourceWithPayload[] = [];
 		MODELS[frame].amiga.gfxResources.filter((r) => r.type === GfxResourceType.bitmap).sort((a, b) => a.name.localeCompare(b.name)).forEach((resource) => {
@@ -307,26 +312,30 @@ export const GfxResourcesView: FunctionComponent<{
 			bitmaps.push({ resource, frame, screen, mask });
 		});
 		const copperScreens: { screen: IScreen; frames: number[] }[] = [];
-		// dupecheck copper screens from all frames
-		for(let i = 0; i < MODELS.length; i++) {
+		// dupecheck copper screens from all frames, the one of the current frame is the first of the list
+		const addCopperScreen = (i: number) => {
 			if(MODELS[i].copper) {
 				const copperScreen = GetScreenFromCopper(MODELS[i].copper, MODELS[0].amiga.chipsetFlags);
+				if(!copperScreen.planes.length)
+					return; // a picture made of the background color only
 				const dupe = copperScreens.findIndex((cs) => JSON.stringify(cs.screen) === JSON.stringify(copperScreen));
 				if(dupe === -1)
 					copperScreens.push({ screen: copperScreen, frames: [i + 1] });
 				else
 					copperScreens[dupe].frames.push(i + 1);
 			}
-		}
+		};
+		addCopperScreen(frame);
+		MODELS.forEach((_, i) => i !== frame && addCopperScreen(i));
 
 		bitmaps.unshift(...getSprites(MODELS[frame].amiga.dmaRecords, MODELS[frame].amiga.customRegs)
 			.map((sprite) => ({ ...sprite, frame })));
 
-		for(const cs of copperScreens) {
+		for(const cs of copperScreens.reverse()) {
 			const copperResource: GfxResource = {
 				address: cs.screen.planes[0],
 				size: 0,
-				name: `*Copper (fr. ${cs.frames.join(', ')})*`,
+				name: `${COPPER_SCREEN} (fr. ${cs.frames.sort((a, b) => a - b).join(', ')})*`,
 				type: GfxResourceType.bitmap,
 				flags: cs.screen.ham ? GfxResourceFlags.bitmap_ham : 0,
 				bitmap: {
@@ -344,7 +353,8 @@ export const GfxResourcesView: FunctionComponent<{
 	const palettes = useMemo(() => {
 		const palettes: GfxResourceWithPayload[] = [];
 
-		const copperPalette = GetPaletteFromCopper(copper);
+		const { customRegs: startRegs, dmaRecords } = MODELS[frame].amiga;
+		const copperPalette = GetPaletteFromCopper(copper, GetCustomRegsAfterDma(startRegs, dmaRecords, dmaRecords.length));
 		const copperResource: GfxResource = {
 			address: 0, // TODO
 			size: 32 * 2,
@@ -357,7 +367,7 @@ export const GfxResourcesView: FunctionComponent<{
 		};
 		palettes.push({ resource: copperResource, frame, palette: copperPalette });
 
-		const customRegs = GetCustomRegsAfterDma(MODELS[frame].amiga.customRegs, MODELS[frame].amiga.dmaRecords, CpuCyclesToDmaCycles(time));
+		const customRegs = GetCustomRegsAfterDma(MODELS[frame].amiga.customRegs, MODELS[frame].amiga.dmaRecords, CpuCyclesToDmaCycles(shownTime));
 		const customRegsPalette = GetPaletteFromCustomRegs(new Uint16Array(customRegs));
 		const customRegsResource: GfxResource = {
 			address: Custom.ByName("COLOR00").adr,
@@ -377,10 +387,12 @@ export const GfxResourcesView: FunctionComponent<{
 		});
 
 		return palettes;
-	}, [frame, time]);
+	}, [frame, shownTime]);
 
 	const [state, setState] = [useStore(), useStore.setState];
 	// the same bitmap in the current frame: the address of a sprite or of a buffer can change
+	if(state.bitmap?.frame !== frame && state.bitmap?.resource.name.startsWith(COPPER_SCREEN))
+		state.bitmap = undefined;
 	state.bitmap = bitmaps.find(({ resource }) => resource.name === state.bitmap?.resource.name) ?? bitmaps[0];
 	if (state.palette === undefined)
 		state.palette = palettes[0];
@@ -395,12 +407,10 @@ export const GfxResourcesView: FunctionComponent<{
 
 	const onChangeOverlay = ({currentTarget}: JSX.TargetedEvent<HTMLSelectElement, Event>) => { setState({ overlay: currentTarget.value }); };
 
-	// the overlays show the writes before the time cursor: all those of the frame until it is moved
-	const overlayTime = state.overlay && time === 0 ? DmaCyclesToCpuCycles(NR_DMA_REC_HPOS * NR_DMA_REC_VPOS) : time;
 	const { overlayEmpty, written } = useMemo(() => {
-		if(!state.overlay)
+		if(!state.overlay || !state.bitmap)
 			return { overlayEmpty: false, written: undefined };
-		const end = CpuCyclesToDmaCycles(overlayTime);
+		const end = CpuCyclesToDmaCycles(shownTime);
 		const { dmaRecords } = MODELS[frame].amiga;
 		// the blit rectangles need writes of the blitter
 		const records = state.overlay === 'blitrects' ? dmaRecords.slice(0, end).filter(({ reg }) => reg === 0) : dmaRecords;
@@ -414,7 +424,10 @@ export const GfxResourcesView: FunctionComponent<{
 				[written, max] = [bitmap, count];
 		}
 		return { overlayEmpty: true, written };
-	}, [state.overlay, state.bitmap, bitmaps, frame, overlayTime]);
+	}, [state.overlay, state.bitmap, bitmaps, frame, shownTime]);
+
+	if(!state.bitmap)
+		return <div class={styles.notice}>This frame has no bitplane and no sprite: its picture is only made with the background color, COLOR00.</div>;
 
 	return <>
 		<div style={{ fontSize: 'var(--vscode-editor-font-size)', marginBottom: '5px' }}>
@@ -443,7 +456,7 @@ export const GfxResourcesView: FunctionComponent<{
 			</>}
 		</div>}
 		<div style={{ overflow: 'auto' }}>
-			<Screen frame={frame} time={overlayTime} scale={state.bitmap.screen.type === ScreenType.sprite ? 8 : 2} screen={state.bitmap.screen} mask={state.bitmap.mask} palette={state.palette.palette} flags={state.bitmap.resource.flags} overlay={state.overlay} />
+			<Screen frame={frame} time={shownTime} scale={state.bitmap.screen.type === ScreenType.sprite ? 8 : 2} screen={state.bitmap.screen} mask={state.bitmap.mask} palette={state.palette.palette} flags={state.bitmap.resource.flags} overlay={state.overlay} />
 		</div>
 	</>;
 };

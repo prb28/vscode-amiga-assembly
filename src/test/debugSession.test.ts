@@ -25,7 +25,7 @@ describe('UAE debug session launch arguments', () => {
     });
 
     it('reads a constant from a source file given by its absolute path', async () => {
-        const source = path.join(__dirname, '..', '..', 'resources', 'examples', 'vscode-amiga-wks-example', 'gencop.s');
+        const source = path.join(__dirname, '..', '..', 'resources', 'examples', 'vscode-amiga-wks-example', 'example_demo.s');
         const constants = await new TrimmedSourceConstantResolver(launch().vasm).getSourceConstants([source]);
         expect(constants).to.include({ STARS: 48, ROW_BYTES: 120 });
     });

@@ -10,11 +10,10 @@ import { IZoomProps, ZoomCanvas } from "./zoomcanvas";
 
 import { swizzle } from '../../utils';
 import { BPLCON0Bits, BPLCON0Flags, BPLCON2Flags, BPLCON3Bits, Custom, DMACONFlags, FMODEFlags, FormatCustomRegData } from '../custom';
-import { ChipsetFlags, ColorSwap, CpuCyclesToDmaCycles, DmaCyclesToCpuCycles, DmaSubTypes, dmaTypes, DmaTypes, GetAgaColorCss, GetAgaColorsAfterDma, GetColorCss, GetCustomRegsAfterDma, GetRgbaColorCss, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS } from '../dma';
+import { beamPosition, ChipsetFlags, ColorSwap, CpuCyclesToDmaCycles, DmaCyclesToCpuCycles, dmaTypes, DmaTypes, GetAgaColorCss, GetAgaColorsAfterDma, GetColorCss, GetCustomRegsAfterDma, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS, pixelIndex, timeOfPixel } from '../dma';
 import { IProfileModel } from '../model';
 import { DefaultDeniseState, DeniseState, findFrameShowingWrites, getScreen, PixelSource, copperTypes } from '../screen';
 import { ICpuProfileRaw } from '../types';
-import { CopperInstruction } from '../copperDisassembler';
 declare let PROFILES: ICpuProfileRaw[];
 declare const MODELS: IProfileModel[];
 
@@ -22,6 +21,8 @@ interface DeniseZoomProps extends IZoomProps {
 	pixelSources: Uint8Array;
 	pixelPtrs: Uint32Array;
 	pixels: Uint8Array;
+	pixelsRgb: Uint32Array; // 0xAABBGGRR, of the canvas
+	scale: number;
 	frame: number;
 }
 
@@ -29,37 +30,28 @@ const DeniseZoomInfo: FunctionComponent<IZoomProps> = (props: DeniseZoomProps) =
 	if(props.x !== undefined && props.y !== undefined) {
 		const hpos = (props.x >> 1) + 2;
 		const vpos = props.y;
-		const line = props.y;
-		const cck = (props.x >> 2);
 		const color = props.pixels?.at(props.y * NR_DMA_REC_HPOS * 4 + props.x);
 
-		const dmaTime = cck + props.y * NR_DMA_REC_HPOS;
+		const dmaTime = Math.min(timeOfPixel(props.x, props.y), NR_DMA_REC_HPOS * NR_DMA_REC_VPOS - 1);
+		const { line, slot } = beamPosition(dmaTime);
 		const customRegs = GetCustomRegsAfterDma(MODELS[props.frame].amiga.customRegs, MODELS[props.frame].amiga.dmaRecords, dmaTime);
-		const colors = GetAgaColorsAfterDma(MODELS[props.frame].amiga.customRegs, MODELS[props.frame].amiga.agaColors, MODELS[props.frame].amiga.dmaRecords, dmaTime);
+		const colors = GetAgaColorsAfterDma(MODELS[props.frame].amiga.customRegs, (MODELS[0].amiga.chipsetFlags & ChipsetFlags.AGA) ? MODELS[props.frame].amiga.agaColors : undefined, MODELS[props.frame].amiga.dmaRecords, dmaTime);
 
 		const regDMACON = Custom.ByName("DMACON").adr - 0xdff000;
 		const regBPLCON0 = Custom.ByName("BPLCON0").adr - 0xdff000;
 		const regBPLCON1 = Custom.ByName("BPLCON1").adr - 0xdff000;
 		const regBPLCON2 = Custom.ByName("BPLCON2").adr - 0xdff000;
 		const regBPLCON3 = Custom.ByName("BPLCON3").adr - 0xdff000;
-		const regCOPINS  = Custom.ByName("COPINS").adr - 0xdff000;
 		const regFMODE = Custom.ByName("FMODE").adr - 0xdff000; // ECS
-		const colorRgb = colors[color];
+		// the one that is drawn: it can come from HAM or half-bright
+		const colorRgb = ColorSwap(props.pixelsRgb?.at(props.y * props.scale * NR_DMA_REC_HPOS * 4 * props.scale / 2 + props.x * props.scale / 2) ?? 0);
 
 		// Copper
 		let copper = '--';
-		if(dmaTime >= 0) {
-			const dmaRecord = MODELS[props.frame].amiga.dmaRecords[dmaTime];
-			if(dmaRecord && dmaRecord.type === DmaTypes.COPPER && dmaRecord.extra === DmaSubTypes.COPPER && dmaRecord.reg === regCOPINS)
-				copper = 'COPINS';
-		}
-		if(dmaTime >= 2) {
-			const dmaRecord = MODELS[props.frame].amiga.dmaRecords[dmaTime - 2];
-			if(dmaRecord && dmaRecord.type === DmaTypes.COPPER && dmaRecord.extra === DmaSubTypes.COPPER && dmaRecord.reg === regCOPINS) {
-				const first = MODELS[props.frame].memory.readWord(dmaRecord.addr);
-				const second = MODELS[props.frame].memory.readWord(dmaRecord.addr + 2);
-				copper = CopperInstruction.parse(first, second).toString().substring(13);
-			}
+		if(MODELS[props.frame].amiga.dmaRecords[dmaTime].type === DmaTypes.COPPER) {
+			// its two words
+			const instruction = MODELS[props.frame].copper.find(({ cycle }) => cycle === dmaTime || cycle + 2 === dmaTime);
+			copper = instruction?.insn.toString().substring(13) ?? '--';
 		}
 
 		const aga = (MODELS[0].amiga.chipsetFlags & ChipsetFlags.AGA) !== 0;
@@ -138,7 +130,7 @@ const DeniseZoomInfo: FunctionComponent<IZoomProps> = (props: DeniseZoomProps) =
 				{props.pixelPtrs && <>
 					<dt>Pointers</dt>
 					<dd class={styles.container}>{[0, 1, 2, 3, 4, 5, 6, 7].filter((pl) => ecsAga ? true : pl < 6).map((i) => <span class={bpu > i ? styles.bplptr_on : styles.bplptr_off}>
-						${props.pixelPtrs.at((line * NR_DMA_REC_HPOS + cck) * 8 + i).toString(16).padStart(6, '0')}
+						${props.pixelPtrs.at((props.y * NR_DMA_REC_HPOS + (props.x >> 2)) * 8 + i).toString(16).padStart(6, '0')}
 					</span>)}</dd>
 				</>}
 				{color !== undefined && <>
@@ -150,7 +142,7 @@ const DeniseZoomInfo: FunctionComponent<IZoomProps> = (props: DeniseZoomProps) =
 				<dt>Denise</dt>
 				<dd>H:{hpos} V:{vpos}</dd>
 				<dt>Agnus</dt>
-				<dd>Line:{line} CCK:{cck}</dd>
+				<dd>Line:{line} Slot:{slot}</dd>
 				<dt>Copper</dt>
 				<dd>{copper}</dd>
 				<dt>DMACON</dt>
@@ -257,17 +249,14 @@ const DeniseScreen: FunctionComponent<{
 		context.clearRect(0, 0, canvasWidth, canvasHeight);
 		if(!state.screenshot) {
 			context.fillStyle = 'white';
-			const cyc = CpuCyclesToDmaCycles(time);
-			context.fillRect((cyc % NR_DMA_REC_HPOS) * 4 * canvasScaleX, 0, 1, canvasHeight);
-			context.fillRect(0, ((cyc / NR_DMA_REC_HPOS) |0) * canvasScaleY, canvasWidth, 1);
+			const beam = pixelIndex(CpuCyclesToDmaCycles(time));
+			context.fillRect((beam % (NR_DMA_REC_HPOS * 4)) * canvasScaleX, 0, 1, canvasHeight);
+			context.fillRect(0, Math.floor(beam / (NR_DMA_REC_HPOS * 4)) * canvasScaleY, canvasWidth, 1);
 		}
 	}, [timeCanvas.current, time, state.screenshot]);
 
 	const zoomClick = useCallback((x: number, y: number) => {
-		const line = y;
-		const cck = (x >> 2);
-		const time = line * NR_DMA_REC_HPOS + cck;
-		setTime(DmaCyclesToCpuCycles(time));
+		setTime(DmaCyclesToCpuCycles(Math.min(timeOfPixel(x, y), NR_DMA_REC_HPOS * NR_DMA_REC_VPOS - 1)));
 	}, [setTime]);
 
 	return <>
@@ -276,7 +265,7 @@ const DeniseScreen: FunctionComponent<{
 			{dmaOpacity > 0 && <canvas class={styles.overdraw_canvas} style={{opacity: dmaOpacity}} ref={dmaCanvas} width={canvasWidth} height={canvasHeight} />}
 			{state.copper && <canvas class={styles.overdraw_canvas} ref={copperCanvas} width={canvasWidth} height={canvasHeight} />}
 			<canvas class={styles.overdraw_canvas} ref={timeCanvas} width={canvasWidth} height={canvasHeight} />
-			<ZoomCanvas canvas={canvas} scale={zoomCanvasScale} width={zoomCanvasWidth} height={zoomCanvasHeight} infoWidth={310} infoHeight={aga ? 430 : 370} ZoomInfo={DeniseZoomInfo} zoomExtraProps={{ pixelSources, pixelPtrs, pixels, frame }} onClick={zoomClick} />
+			<ZoomCanvas canvas={canvas} scale={zoomCanvasScale} width={zoomCanvasWidth} height={zoomCanvasHeight} infoWidth={310} infoHeight={aga ? 430 : 370} ZoomInfo={DeniseZoomInfo} zoomExtraProps={{ pixelSources, pixelPtrs, pixels, pixelsRgb, scale, frame }} onClick={zoomClick} />
 		</div>
 	</>;
 };

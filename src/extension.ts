@@ -33,6 +33,8 @@ import { ProfileAnnotations } from './profiler/profileAnnotations';
 import { registerProfiler } from './profiler/profileCommand';
 import { CopperlineConfigurationProvider, CopperlineDebugAdapterTrackerFactory, checkCopperlineAdapterExists, createCopperlineDebugAdapter } from './copperlineDebug';
 import { createWinUae6DebugAdapter, WinUae6ConfigurationProvider } from './winuae6Debug';
+import { applyMachine } from './machine';
+import { CONFIGURE_MACHINE_COMMAND, configureMachine } from './machineCommand';
 
 // Setting all the globals values
 export const AMIGA_ASM_MODE: vscode.DocumentFilter = { language: 'm68k' };
@@ -569,6 +571,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
 
     context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider('disassembly', new DisassemblyContentProvider()));
     registerProfiler(context, new ProfileAnnotations());
+    context.subscriptions.push(vscode.commands.registerCommand(CONFIGURE_MACHINE_COMMAND, async (root?: vscode.Uri) => {
+        try {
+            await configureMachine(root);
+        } catch (error) {
+            vscode.window.showErrorMessage(error.message);
+        }
+    }));
     // IFF view
     if (vscode.window.registerWebviewPanelSerializer) {
         // Make sure we register a serializer in activation event
@@ -741,10 +750,11 @@ export class AmigaAssemblyConfigurationProvider implements vscode.DebugConfigura
         folder: vscode.WorkspaceFolder | undefined,
         config: vscode.DebugConfiguration
     ): vscode.ProviderResult<vscode.DebugConfiguration> {
-        if (config.emulatorType === 'copperline') {
-            return this.copperlineProvider.resolveDebugConfigurationWithSubstitutedVariables(folder, config);
+        const withMachine = applyMachine(config);
+        if (withMachine.emulatorType === 'copperline') {
+            return this.copperlineProvider.resolveDebugConfigurationWithSubstitutedVariables(folder, withMachine);
         }
-        return this.winUae6Provider.resolveDebugConfigurationWithSubstitutedVariables(folder, config);
+        return this.winUae6Provider.resolveDebugConfigurationWithSubstitutedVariables(folder, withMachine);
     }
 }
 

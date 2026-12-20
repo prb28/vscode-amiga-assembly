@@ -34,10 +34,13 @@ import { GfxResourcesView } from './debugger/resources';
 import { DeniseView } from "./debugger/screen";
 import { CustomRegsView } from './debugger/customregs';
 
-import { dmaTypes, DmaTypes, DmaSubTypes, GetBlitCycles } from './dma';
+import { dmaTypes, DmaTypes, DmaSubTypes } from './dma';
 import { Custom } from './custom';
 import { ObjdumpView } from './objdump';
 import { MemoryView } from './debugger/memory';
+import { blitEnd } from './inside/activity';
+import { InsideView, Moment } from './inside/inside';
+import { useView, ViewSwitch } from './inside/switch';
 
 export const CpuProfileLayout: FunctionComponent<{
 	numFramesLoaded: number;
@@ -108,6 +111,9 @@ export const CpuProfileLayout: FunctionComponent<{
 	const [showRight, setShowRight] = useState(true);
 
 	const [collapsed, toggle] = useCollapsed();
+	const [view, setView] = useView();
+	const [origin, setOrigin] = useState<Moment>();
+	const inside = view === 'inside' && !!MODELS[frame].amiga;
 	const section = { collapsed, toggle };
 
 	const [comparison, setComparison] = useState<IComparisonMessage>();
@@ -116,6 +122,7 @@ export const CpuProfileLayout: FunctionComponent<{
 			if(data?.type === 'comparison') {
 				setComparison(data);
 				setLeftTab(LeftTab.compare);
+				setView('profiler');
 			}
 		};
 		window.addEventListener('message', listener);
@@ -144,6 +151,7 @@ export const CpuProfileLayout: FunctionComponent<{
 		const fr = parseInt(event.currentTarget.getAttribute('data'));
 		if(MODELS.length >= fr)
 			setFrame(fr);
+		setOrigin(undefined);
 	}, [setFrame]);
 
 	// don't use createPortal, causes too much re-render
@@ -170,16 +178,15 @@ export const CpuProfileLayout: FunctionComponent<{
 	const blitColor = colorToHex(dmaTypes.get(DmaTypes.BLITTER).subtypes.get(DmaSubTypes.BLITTER).color);
 
 	const frameBlitCycles = useMemo(() => {
-		const cycles: number[] = [];
-		if(PROFILES[0].$amiga) {
-			for(const p of PROFILES)
-				cycles.push(p.$amiga?.dmaRecords ? GetBlitCycles(p.$amiga.dmaRecords) : 0);
-		}
-		return cycles;
+		return PROFILES.map((_, fr) => {
+			const blits = MODELS[fr]?.blits ?? [];
+			return blits.reduce((sum, { cycleStart }, i) => sum + blitEnd(blits, i) - cycleStart, 0);
+		});
 	}, [numFramesLoaded]);
 
 	return (
 		<>
+			{MODELS[0].amiga && <ViewSwitch view={view} setView={setView} />}
 			{PROFILES[0].$amiga && PROFILES.length > 1 && <>
 				<Section id="frames" title="Frames" brief={`Frame ${frame + 1} of ${PROFILES.length}`} {...section}>
 				<div class={`${styles.frames} ${collapsed.includes('details') ? styles.frames_large : ''}`}>
@@ -195,6 +202,7 @@ export const CpuProfileLayout: FunctionComponent<{
 					<img ref={frameHover} />
 				</div>
 			</>}
+			{inside ? <InsideView key={frame} frame={frame} time={time} setTime={setTime} setFrame={setFrame} origin={origin} setOrigin={setOrigin} /> : <>
 			{MODELS[frame].amiga && <Section id="summary" title="Summary" brief={<Summary frame={frame} displayUnit={displayUnit} brief={true} />} {...section}>
 				<Summary frame={frame} displayUnit={displayUnit} />
 			</Section>}
@@ -291,6 +299,7 @@ export const CpuProfileLayout: FunctionComponent<{
 			: <div class={styles.rows}>
 				<TimeView data={dataTable} filter={filter} displayUnit={displayUnit} />
 			</div>}
+			</>}
 		</>
 	);
 };

@@ -1,10 +1,11 @@
 import { FunctionComponent } from 'preact';
 import { useMemo } from 'preact/hooks';
 import { DisplayUnit, formatValue, shortPath } from './display';
-import { DmaTypes, dmaTypes } from './dma';
+import { DmaCyclesToCpuCycles, DmaTypes, dmaTypes } from './dma';
+import { getStoppedWork } from './inside/activity';
 import { IProfileModel } from './model';
 import { WAIT_NAMES } from '../../profileSummary';
-import { routineColor, waitColors, WORK_COLOR } from './palette';
+import { routineColor, STOPPED_COLOR, waitColors, WORK_COLOR } from './palette';
 import styles from './summary.module.css';
 import { IOpenDocumentMessage } from './types';
 import { VsCodeApi } from './vscodeApi';
@@ -95,7 +96,7 @@ export const Summary: FunctionComponent<{ frame: number; displayUnit: DisplayUni
 			if(reg !== undefined)
 				counts.set(type, (counts.get(type) ?? 0) + 1);
 		}
-		const total = model.amiga.dmaRecords.length;
+		const total = model.amiga.dmaRecords.filter(({ missing }) => !missing).length; // FS-UAE does not record all the cycles
 		const users = BUS_USERS.filter((type) => counts.has(type)).map((type) => ({
 			name: type === DmaTypes.BITPLANE ? 'Bitplanes' : dmaTypes.get(type).name,
 			color: cssColor(dmaTypes.get(type).subtypes.values().next().value.color),
@@ -111,8 +112,10 @@ export const Summary: FunctionComponent<{ frame: number; displayUnit: DisplayUni
 		const total = model.timeDeltas.reduce((sum, delta) => sum + delta, 0) || 1;
 		const blitter = waits.blitter / total;
 		const idle = waits.idle / total;
+		const stopped = DmaCyclesToCpuCycles(getStoppedWork(model)) / total;
 		return { idle, shares: [
-			{ name: 'Work', color: WORK_COLOR, ratio: 1 - blitter - idle },
+			{ name: 'Work', color: WORK_COLOR, ratio: 1 - blitter - idle - stopped },
+			{ name: 'Stopped by the blitter', color: STOPPED_COLOR, ratio: stopped },
 			{ name: 'Blitter wait', color: waitColors.blitter, ratio: blitter },
 			{ name: 'Idle', color: waitColors.idle, ratio: idle },
 		].filter(({ ratio }) => ratio > 0) };
@@ -133,7 +136,7 @@ export const Summary: FunctionComponent<{ frame: number; displayUnit: DisplayUni
 		{line && <Tile label="Hottest line" value={formatValue(line.work, model.duration, displayUnit)} name={`${shortPath(line.file)}:${line.line}`}
 			file={line.file} line={line.line} />}
 		{cpu && <Shares label="CPU time left" value={percents(cpu.idle)} shares={cpu.shares}
-			title="Idle: loops that wait for the next frame, an interrupt or an input. Blitter wait: loops that read DMACONR." />}
+			title="Idle: loops that wait for the next frame, an interrupt or an input. Blitter wait: loops that read DMACONR. Stopped by the blitter: with BLTPRI, the CPU cannot use the bus before the end of the blit." />}
 		<Shares label="Bus usage" value={percents(1 - bus.free)} shares={legend} />
 	</div>;
 };

@@ -120,7 +120,7 @@ describe('FS-UAE Integration test', () => {
             return Promise.all([
                 dc.configurationSequence(),
                 dc.launch(launchArgs),
-                dc.assertStoppedLocation('entry', { line: 57 })
+                dc.assertStoppedLocation('entry', { line: 41 })
             ]);
         });
         it('should profile frames', async function () {

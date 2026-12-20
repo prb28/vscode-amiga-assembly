@@ -7,7 +7,7 @@ import { createPortal } from 'preact/compat';
 import { StateUpdater, useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { binarySearch } from '../array';
 import { dataName, DisplayUnit, formatValue, getLocationText, scaleValue } from '../display';
-import { dmaTypes, DmaEvents, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS, GetScreenFromBlit, DmaTypes, Blit, GetPaletteFromCustomRegs, SymbolizeAddress, DmaCyclesToCpuCycles, BlitterChannel, DmaSubTypes } from '../dma';
+import { dmaTypes, DmaEvents, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS, DmaTypes, Blit, asRegisterWrite, beamPosition, SymbolizeAddress, DmaCyclesToCpuCycles, BlitterChannel, DmaSubTypes } from '../dma';
 import { compileFilter, IRichFilter } from '../filter';
 import { MiddleOut } from '../middleOutCompression';
 import Markdown from 'markdown-to-jsx';
@@ -27,7 +27,7 @@ import { TextCache } from './textCache';
 import { setupGl } from './webgl/boxes';
 import { DmaRecord } from '../../backend/profile_types';
 import { BlitOp, BLTCON0Flags, BLTCON1Flags, Custom, DMACONFlags } from '../custom';
-import { Screen } from '../debugger/resources';
+import { BlitterVis } from '../debugger/blitter';
 import { GetCustomRegDoc } from '../docs';
 import { routineColor, toAbgr } from '../palette';
 
@@ -116,7 +116,7 @@ const buildDmaBoxes = (MODEL: IProfileModel) => {
 	const regDMACON = Custom.ByName("DMACON").adr - 0xdff000;
 	let dmacon = MODEL.amiga.customRegs[regDMACON >>> 1];
 
-	const duration = 7_093_790 / 50;
+	const { duration } = MODEL; // the same scale as the routines
 	const boxes: IBox[] = [];
 	let i = 0;
 	for(let y = 0; y < NR_DMA_REC_VPOS; y++) {
@@ -131,11 +131,12 @@ const buildDmaBoxes = (MODEL: IProfileModel) => {
 				continue;
 			const dmaColor = dmaSubtype.color;
 	
-			if(dmaRecord.reg === regDMACON) {
-				if(dmaRecord.dat & DMACONFlags.SETCLR)
-					dmacon |= dmaRecord.dat & 0x7FFF;
+			const { reg, dat } = asRegisterWrite(dmaRecord);
+			if(reg === regDMACON) {
+				if(dat & DMACONFlags.SETCLR)
+					dmacon |= dat & 0x7FFF;
 				else
-					dmacon &= ~dmaRecord.dat;
+					dmacon &= ~dat;
 			}
 
 			let text = dmaType.name;
@@ -168,8 +169,8 @@ const buildDmaBoxes = (MODEL: IProfileModel) => {
 						functionName: text,
 						scriptId: '#dma',
 						url: '',
-						lineNumber: y,
-						columnNumber: x
+						lineNumber: beamPosition(i).line,
+						columnNumber: beamPosition(i).slot
 					}
 				},
 				amiga: {
@@ -186,7 +187,7 @@ const buildBlitBoxes = (MODEL: IProfileModel) => {
 	if(!MODEL.blits)
 		return [];
 
-	const duration = 7_093_790 / 50;
+	const { duration } = MODEL; // the same scale as the routines
 	const boxes: IBox[] = [];
 
 	for(const blit of MODEL.blits) {
@@ -1206,7 +1207,7 @@ const Tooltip: FunctionComponent<{
 					<dd className={styles.time}>{DMACON.map((d) => (<div class={d.enabled ? styles.biton : styles.bitoff}>{d.name}</div>))}</dd>
 					<dt className={styles.time}>Line</dt>
 					<dd className={styles.time}>{location.callFrame.lineNumber}</dd>
-					<dt className={styles.time}>Color Clock</dt>
+					<dt className={styles.time}>Slot</dt>
 					<dd className={styles.time}>{location.callFrame.columnNumber}</dd>
 					{dmaDoc !== '' && <div class={styles.md}>
 						<Markdown>{dmaDoc}</Markdown>
@@ -1239,12 +1240,12 @@ const Tooltip: FunctionComponent<{
 						</>}
 					</>))}
 					<dt className={styles.time}>Start</dt>
-					<dd className={styles.time}>Line {amiga.blit.vposStart}, Color Clock {amiga.blit.hposStart}, DMA Cycle {amiga.blit.cycleStart}</dd>
-					{amiga.blit.vposEnd && (<>
+					<dd className={styles.time}>Line {amiga.blit.vposStart}, Slot {amiga.blit.hposStart}, DMA Cycle {amiga.blit.cycleStart}</dd>
+					{amiga.blit.cycleEnd !== undefined && (<>
 						<dt className={styles.time}>End</dt>
-						<dd className={styles.time}>Line {amiga.blit.vposEnd}, Color Clock {amiga.blit.hposEnd}, DMA Cycle {amiga.blit.cycleEnd}</dd>
+						<dd className={styles.time}>Line {amiga.blit.vposEnd}, Slot {amiga.blit.hposEnd}, DMA Cycle {amiga.blit.cycleEnd}</dd>
 						<dt className={styles.time}>Duration</dt>
-						<dd className={styles.time}>{amiga.blit.cycleEnd - amiga.blit.cycleStart} DMA Cycles ({formatValue(amiga.blit.cycleEnd - amiga.blit.cycleStart, NR_DMA_REC_HPOS * NR_DMA_REC_VPOS, displayUnit)})</dd>
+						<dd className={styles.time}>{amiga.blit.cycleEnd - amiga.blit.cycleStart} DMA Cycles ({formatValue(DmaCyclesToCpuCycles(amiga.blit.cycleEnd - amiga.blit.cycleStart), MODELS[frame].duration, displayUnit)})</dd>
 					</>)}
 				</>)}
 				{isFunction && (<>
@@ -1270,8 +1271,8 @@ const Tooltip: FunctionComponent<{
 				{navigator.platform.startsWith('Mac') ? 'Cmd' : 'Ctrl'}+{src === HighlightSource.Keyboard ? 'Enter' : 'Click'} to jump to {isBlit ? 'blit' : 'file'}
 			</div>)}
 			</div>
-		{(isBlit && (amiga.blit.BLTCON0 & BLTCON0Flags.USED)) && <div class={styles.tooltip} style={{ lineHeight: 0, left: tooltipLeft + tooltipWidth + 4, top: tooltipTop, bottom: 'initial' }}>
-			<Screen frame={frame} screen={GetScreenFromBlit(amiga.blit, MODELS[frame].amiga)} palette={GetPaletteFromCustomRegs(new Uint16Array(MODELS[frame].amiga.customRegs))} useZoom={false} time={DmaCyclesToCpuCycles(amiga.blit.cycleEnd)} />
+		{(isBlit && (amiga.blit.BLTCON0 & BLTCON0Flags.USED)) && <div class={styles.tooltip} style={{ left: tooltipLeft + tooltipWidth + 4, top: tooltipTop, bottom: 'initial' }}>
+			<BlitterVis key={amiga.blit.cycleStart} frame={frame} index={MODELS[frame].blits.indexOf(amiga.blit)} time={Infinity} channels={[BlitterChannel.D]} />
 		</div>}
 	</>);
 };

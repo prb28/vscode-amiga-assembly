@@ -27,6 +27,12 @@ const RESOURCE_SIZE = 52;
  * FS-UAE is based on a later WinUAE: its records begin with their position (12 bytes).
  */
 const DMA_RECORD_OFFSETS: Record<number, number> = { 58: 0, 70: 12 };
+/**
+ * FS-UAE keeps 288 records per line, and writes them by rows of 256, but only the first 227 of each row: 29 of 256
+ * are not in the file (about 10 % of a line), and it ends at line 278.
+ */
+const FS_UAE_LINE = 288;
+const FS_UAE_ROW = 256;
 const NO_REGISTER = 0xffff;
 const DMA_TYPE_CPU = 2;
 
@@ -41,6 +47,8 @@ export interface DmaRecord {
     type?: number;
     extra?: number;
     intlev?: number;
+    /** Not in the file of the emulator: nobody knows who used the bus */
+    missing?: boolean;
 }
 
 export interface GfxResource {
@@ -193,6 +201,18 @@ export class ProfileFile {
         };
     }
 
+    /**
+     * Place of a DMA record of FS-UAE in the frame: its position, or its place in the file if it has none (free cycle)
+     */
+    private gridIndex(hpos: number, vpos: number, i: number): number | undefined {
+        if (hpos < 0) {
+            const place = Math.floor(i / DMA_HPOS) * FS_UAE_ROW + (i % DMA_HPOS);
+            hpos = place % FS_UAE_LINE;
+            vpos = Math.floor(place / FS_UAE_LINE);
+        }
+        return hpos >= 0 && hpos < DMA_HPOS && vpos >= 0 && vpos < DMA_VPOS ? vpos * DMA_HPOS + hpos : undefined;
+    }
+
     private readDmaRecords(): DmaRecord[] {
         const size = this.u32();
         const count = this.u32();
@@ -201,12 +221,17 @@ export class ProfileFile {
             throw new Error(`Unsupported profile format: ${count} DMA records of ${size} bytes.`);
         }
         const content = this.bytes(size * count);
-        const records: DmaRecord[] = [];
-        for (let o = start; o < content.length; o += size) {
+        const records = Array.from({ length: count }, (): DmaRecord => (start === 0 ? {} : { missing: true }));
+        for (let i = 0; i < count; i++) {
+            const o = i * size + start;
+            const index = start === 0 ? i : this.gridIndex(content.readInt32LE(i * size), content.readInt32LE(i * size + 4), i);
             const reg = content.readUInt16LE(o);
             const evt = content.readUInt32LE(o + 16);
+            if (index === undefined) {
+                continue;
+            }
             if (reg !== NO_REGISTER) {
-                records.push({
+                records[index] = {
                     reg,
                     dat: content.readUInt32LE(o + 2),
                     datHi: content.readUInt32LE(o + 6),
@@ -216,9 +241,9 @@ export class ProfileFile {
                     type: content.readInt16LE(o + 29),
                     extra: content.readUInt16LE(o + 31),
                     intlev: content.readInt8(o + 33),
-                });
+                };
             } else {
-                records.push(evt ? { evt } : {});
+                records[index] = evt ? { evt } : {};
             }
         }
         return records;

@@ -1,14 +1,17 @@
 import { swizzle } from "../utils";
 import { CopperInstruction, CopperInstructionType, CopperMove } from "./copperDisassembler";
 import { CustomReadWrite, Custom, DMACONFlags, FMODEFlags, BPLCON3Flags, BPLCON0Flags, BPLCON2Flags, BPLCON0Bits } from "./custom";
-import { ChipsetFlags, CpuCyclesToDmaCycles, displayLeft, displayTop, DmaSubTypes, dmaTypes, DmaTypes, GetOcsColor, GetEhbColor, GetMemoryAfterDma, Memory, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS, OcsToAga, GetAgaColor, ColorSwap } from "./dma";
+import { asRegisterWrite, BEAM_OFFSET, ChipsetFlags, CpuCyclesToDmaCycles, displayLeft, displayTop, DmaSubTypes, dmaTypes, DmaTypes, GetEhbColor, Memory, NR_DMA_REC_HPOS, NR_DMA_REC_VPOS, OcsToAga, GetAgaColor, ColorSwap } from "./dma";
 import { IProfileModel } from "./model";
+
+/** Cycle of a line where its strobe is, when the first pixel of the pictures of getScreen is drawn */
+const STROBE_CYCLE = 3;
 
 export interface DeniseState {
 	freeze: number;
 	screenshot: boolean;
 	copper: boolean;
-	window: boolean;
+	window: boolean; // false: the bitplanes are shown outside of the window as well
 	planes: boolean[];
 	sprites: boolean[];
 	persistence: number;
@@ -135,7 +138,9 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 	const pixelsRgb = new Uint32Array(canvasWidth * canvasHeight);
 	const pixelsDma = new Uint32Array(canvasWidth * canvasHeight);
 	const pixelsCopper = new Uint32Array(canvasWidth * canvasHeight);
-	const putDma = (x: number, y: number, rgb: number) => {
+	// cell: the beam is in the 4 pixels that start at cell * 4
+	const putDma = (cell: number, rgb: number) => {
+		const x = cell % NR_DMA_REC_HPOS, y = Math.floor(cell / NR_DMA_REC_HPOS);
 		for (let yy = 0; yy < canvasScaleY; yy++) {
 			for (let xx = 0; xx < canvasScaleX * 4; xx++) {
 				const offset = (((y * canvasScaleY + yy) * canvasWidth) + x * canvasScaleX * 4 + xx);
@@ -144,7 +149,8 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 		}
 	};
 
-	const putCopper = (x: number, y: number, rgb: number) => {
+	const putCopper = (cell: number, rgb: number) => {
+		const x = cell % NR_DMA_REC_HPOS, y = Math.floor(cell / NR_DMA_REC_HPOS);
 		for (let yy = 0; yy < canvasScaleY; yy++) {
 			for (let xx = 0; xx < canvasScaleX * 4; xx++) {
 				const offset = (((y * canvasScaleY + yy) * canvasWidth) + x * canvasScaleX * 4 + xx);
@@ -175,6 +181,7 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 	const bplDat        = [0, 0, 0, 0, 0, 0, 0, 0];
 	const bplDatHi      = [0, 0, 0, 0, 0, 0, 0, 0];
 	const bplPtr        = [0, 0, 0, 0, 0, 0, 0, 0];
+	let shownPtr        = [0, 0, 0, 0, 0, 0, 0, 0]; // of the words that are drawn, the next ones are read meanwhile
 	const bplShifter    = [0, 0, 0, 0, 0, 0, 0, 0];
 	const bplShifterHi  = [0, 0, 0, 0, 0, 0, 0, 0];
 	const bplScroller   = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -235,6 +242,11 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 	const memory = new Memory(model.memory.chipMem.slice(), new Uint8Array()); // initial copy
 	const lastUpdate = new Uint32Array(memory.chipMem.byteLength);
 	const colors = new Uint32Array(256);
+	// the colors that are not written in this frame
+	for(let i = 0; i < 32; i++)
+		colors[i] = OcsToAga(customRegs[(regCOLOR00 >>> 1) + i]);
+	if(chipsetFlags & ChipsetFlags.AGA)
+		freezeModel.amiga.agaColors?.forEach((color, i) => colors[i] = color);
 
 	let vpos = -1;
 	let hpos = 0;
@@ -284,23 +296,58 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 		}
 	}
 	
+	const writeColor = (reg: number, dat: number) => {
+		const i = (reg - regCOLOR00) >>> 1;
+		if(!(chipsetFlags & ChipsetFlags.AGA)) {
+			colors[i] = OcsToAga(dat);
+			return;
+		}
+		const c = i + (customRegs[regBPLCON3 >>> 1] >>> 13) * 32;
+		if(!(customRegs[regBPLCON3 >>> 1] & BPLCON3Flags.LOCT))
+			colors[c] = OcsToAga(dat);
+		else
+			colors[c] = (colors[c] & 0xf0f0f0) | (OcsToAga(dat) & 0x0f0f0f);
+	};
+
+	// A color is changed 6 pixels (1.5 cycle) before the place where the bitplanes and the sprites of this cycle are
+	// drawn: measured with the screenshots of WinUAE
+	const colorWrites: { reg: number; dat: number }[] = [];
+	freezeModel.amiga.dmaRecords.forEach((record, cycle) => {
+		const { type, extra, addr, reg } = record;
+		if(addr === undefined || addr === 0xffffffff)
+			return;
+		if(type === DmaTypes.COPPER && extra === DmaSubTypes.COPPER) {
+			// the 2 fake instructions after a copper jump, as below
+			if(ignoreCopper > 0) {
+				ignoreCopper--;
+				return;
+			}
+			if(reg === regCOPJMP1 || reg === regCOPJMP2)
+				ignoreCopper = 2;
+		}
+		const write = asRegisterWrite(record);
+		if(write.reg >= regCOLOR00 && write.reg < regCOLOR00 + 32 * 2)
+			colorWrites[cycle] = { reg: write.reg, dat: write.dat };
+	});
+	ignoreCopper = 0;
+
 	// process frozen memory
 	for(let cycleY = 0; cycleY < NR_DMA_REC_VPOS; cycleY++) {
 		for(let cycleX = 0; cycleX < NR_DMA_REC_HPOS; cycleX++) {
+			const cell = cycleY * NR_DMA_REC_HPOS + cycleX - BEAM_OFFSET; // where the beam is
 			// this is per 2 lores pixels
-			const dmaRecord = freezeModel.amiga.dmaRecords[cycleY * NR_DMA_REC_HPOS + cycleX];
+			const dmaRecord = asRegisterWrite(freezeModel.amiga.dmaRecords[cycleY * NR_DMA_REC_HPOS + cycleX]);
 			// see dma.ts@GetCustomRegsAfterDma
-			if(!(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
-				// skip 2 fake instructions after copper jump
-				if(dmaRecord.type === DmaTypes.COPPER && dmaRecord.extra === DmaSubTypes.COPPER) {
-					if(ignoreCopper > 0) {
-						ignoreCopper--;
-						continue;
-					}
-
-					if(dmaRecord.reg === regCOPJMP1 || dmaRecord.reg === regCOPJMP2)
-						ignoreCopper = 2;
-				} 
+			let isFake = false; // the 2 instructions after a copper jump
+			if(dmaRecord.type === DmaTypes.COPPER && dmaRecord.extra === DmaSubTypes.COPPER && !(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
+				if(ignoreCopper > 0) {
+					ignoreCopper--;
+					isFake = true;
+				} else if(dmaRecord.reg === regCOPJMP1 || dmaRecord.reg === regCOPJMP2) {
+					ignoreCopper = 2;
+				}
+			}
+			if(!isFake && !(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
 				// see dma.ts@GetMemoryAfterDma
 				if((dmaRecord.reg & 0x1100) === 0x1100) { // CPU write
 					if(!freeze) {
@@ -319,41 +366,29 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 					else
 						customRegs[regDMACON >>> 1] &= ~dmaRecord.dat;
 				} else if(Custom.ByOffs(dmaRecord.reg)?.rw & CustomReadWrite.write) { // custom register write
-					if(dmaRecord.reg >= regCOLOR00 && dmaRecord.reg < regCOLOR00 + 32 * 2) {
-						if(chipsetFlags & ChipsetFlags.AGA) {
-							const c = ((dmaRecord.reg - regCOLOR00) >>> 1) + (customRegs[regBPLCON3 >>> 1] >>> 13) * 32;
-							if(!(customRegs[regBPLCON3 >>> 1] & BPLCON3Flags.LOCT))
-								colors[c] = OcsToAga(dmaRecord.dat);
-							else
-								colors[c] = (colors[c] & 0xf0f0f0) | (OcsToAga(dmaRecord.dat) & 0x0f0f0f);
-						} else {
-							colors[(dmaRecord.reg - regCOLOR00) >>> 1] = OcsToAga(dmaRecord.dat);
-						}
-					} else {
+					if(!(dmaRecord.reg >= regCOLOR00 && dmaRecord.reg < regCOLOR00 + 32 * 2)) // see colorWrites
 						customRegs[dmaRecord.reg >>> 1] = dmaRecord.dat;
-					}
 				}
+			}
+			if(!(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
 				if(!freeze) {
-					const dmaType = dmaTypes.get(dmaRecord.type ?? 0);
-					if(!dmaType)
-						continue;
-					const dmaSubtype = dmaType.subtypes.get(dmaRecord.extra) ?? dmaType.subtypes.get(0);
-					if(!dmaSubtype)
-						continue;
-					const dmaColor = dmaSubtype.color;
-					putDma(cycleX, cycleY, dmaColor);
+					const subtypes = dmaTypes.get(dmaRecord.type ?? 0)?.subtypes;
+					const dmaSubtype = subtypes?.get(dmaRecord.extra) ?? subtypes?.get(0);
+					if(dmaSubtype && cell >= 0)
+						putDma(cell, dmaSubtype.color);
 				}
-				if(dmaRecord.type === DmaTypes.COPPER) {
+				if(dmaRecord.type === DmaTypes.COPPER && cell >= 0 && !isFake) {
 					if(dmaRecord.extra === DmaSubTypes.COPPER_WAIT)
-						putCopper(cycleX, cycleY, copperTypes.get(CopperTypes.WAIT_SKIP).color);
+						putCopper(cell, copperTypes.get(CopperTypes.WAIT_SKIP).color);
 					else if(dmaRecord.extra === DmaSubTypes.COPPER && dmaRecord.reg !== regCOPINS)
-						putCopper(cycleX, cycleY, GetCopperTypeForReg(dmaRecord.reg).color);
+						putCopper(cell, GetCopperTypeForReg(dmaRecord.reg).color);
 				}
 			}
 			// vpos, hpos - https://www.techtravels.org/2012/04/progress-on-amiga-vsc-made-this-weekend-vsync-problem-persists/ 
 			// HPOS counter in Denise counts from 2 to 456, it uses clock CDAC#, when STRLONG is received, it stops counting during two CDAC# cycles.
 			// HBLANK occurs between HPOS = 19 and HPOS = 97. HSYNC occurs between HPOS = 32 and HPOS = 65.
-			if(dmaRecord.reg === regSTRHOR || dmaRecord.reg === regSTRVBL || dmaRecord.reg === regSTREQU) {
+			if(dmaRecord.reg === regSTRHOR || dmaRecord.reg === regSTRVBL || dmaRecord.reg === regSTREQU
+				|| (dmaRecord.missing && cycleX === STROBE_CYCLE)) { // FS-UAE does not record all the cycles
 				hpos = 2;
 				vpos++;
 				window = false; // safety
@@ -363,7 +398,7 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 			// bpldat
 			if(dmaRecord.reg >= regBPL1DAT && dmaRecord.reg <= regBPL8DAT) {
 				const i = (dmaRecord.reg - regBPL1DAT) / bplStride;
-				if(!(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
+				if(dmaRecord.type === DmaTypes.BITPLANE && !(dmaRecord.addr === undefined || dmaRecord.addr === 0xffffffff)) {
 					bplPtr[i] = dmaRecord.addr;
 					switch(customRegs[regFMODE >>> 1] & (FMODEFlags.BPL32 | FMODEFlags.BPAGEM)) {
 					case 0: // 16 bit
@@ -387,17 +422,9 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 				}
 			}
 
-			for(let i = 0; i < 8; i++)
-				pixelPtrs[(cycleY * NR_DMA_REC_HPOS + cycleX) * 8 + i] = bplPtr[i];
-
-			if(freeze) {
-				const color = lastUpdate[bplPtr[0]] | lastUpdate[bplPtr[1]] | lastUpdate[bplPtr[2]] | lastUpdate[bplPtr[3]] 
-				            | lastUpdate[bplPtr[4]] | lastUpdate[bplPtr[5]] | lastUpdate[bplPtr[6]] | lastUpdate[bplPtr[7]];
-				putDma(cycleX, cycleY, color);
-			}
-
 			// BPL1DAT triggers serial->parallel conversion
 			if(dmaRecord.reg === regBPL1DAT) {
+				shownPtr = bplPtr.slice();
 				switch(customRegs[regFMODE >>> 1] & (FMODEFlags.BPL32 | FMODEFlags.BPAGEM)) {
 				case 0: // 16 bit
 					for(let i = 0; i < 8; i++) {
@@ -420,6 +447,14 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 					break;
 				}
 				//if(cycleY === 100) console.log(` **** load scroller[1]: ${scroller[1].toString(2).padStart(16, '0')} shifter[1]: ${shifter[1].toString(2).padStart(16, '0')}`);
+			}
+
+			const drawn = vpos * NR_DMA_REC_HPOS + ((hpos - 2) >> 1); // the 4 pixels drawn below
+			if(vpos >= 0 && vpos < NR_DMA_REC_VPOS && drawn < NR_DMA_REC_HPOS * NR_DMA_REC_VPOS) {
+				for(let i = 0; i < 8; i++)
+					pixelPtrs[drawn * 8 + i] = shownPtr[i];
+				if(freeze)
+					putDma(drawn, shownPtr.reduce((color, ptr) => color | lastUpdate[ptr], 0));
 			}
 
 			// sprites
@@ -472,6 +507,11 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 
 			// per pixel stuff in here!
 			for(let q = 0; q < 2; q++) {
+				if(q === 1) {
+					const write = colorWrites[cycleY * NR_DMA_REC_HPOS + cycleX + 2];
+					if(write)
+						writeColor(write.reg, write.dat);
+				}
 				// window
 				if(hpos - 1 === hdiwstrt) // the bitplanes are drawn one pixel late
 					window = vpos >= vdiwstrt && vpos < vdiwstop;
@@ -628,11 +668,11 @@ export function getScreen(scale: number, model: IProfileModel, freezeModel: IPro
 							color = GetAgaColor(colors[bpldata]);
 					}
 
-					if(hpos - 2 >= displayLeft && vpos >= displayTop) {
+					if(hpos - 2 >= displayLeft && vpos >= displayTop && !dmaRecord.missing) {
 						if((window || !state.window) && bpu)
 							putPixel((hpos - 2) * 2 + i,         vpos, bpldata, ColorSwap(color), sprsel ? sprsource : playfieldsource);
 						else
-							putPixel((hpos - 2) * 2 + i,         vpos, bpldata, 0, !window ? PixelSource.outsideWindow : PixelSource.noPlanes);
+							putPixel((hpos - 2) * 2 + i,         vpos, 0, ColorSwap(GetAgaColor(colors[0])), !window ? PixelSource.outsideWindow : PixelSource.noPlanes);
 					}
 				}
 				hpos++;

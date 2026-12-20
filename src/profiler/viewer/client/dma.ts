@@ -61,6 +61,28 @@ export interface DmaType {
 export const NR_DMA_REC_HPOS = 227;
 export const NR_DMA_REC_VPOS = 313;
 
+/**
+ * The emulators record the cycles 4 places after the position of the beam, as the Copper and the manual count it: with
+ * DDFSTRT = $38, the manual reads the bitplane 1 at $3f (63), and it is recorded at 67. The first records of the frame
+ * are the end of the last line of the previous one
+ */
+export const BEAM_OFFSET = 4;
+export const lineOf = (time: number): number => Math.floor((time - BEAM_OFFSET) / NR_DMA_REC_HPOS);
+export const slotOf = (time: number): number => (time - BEAM_OFFSET + NR_DMA_REC_HPOS) % NR_DMA_REC_HPOS;
+export const timeOf = (line: number, slot: number): number => line * NR_DMA_REC_HPOS + slot + BEAM_OFFSET;
+
+/**
+ * Pixel drawn by the beam at a time, in the pictures of getScreen. There are 4 for each slot: from this one - 2 to
+ * this one + 1. It is the rule of the manual: the slot is the horizontal position of DIWSTRT / 2
+ */
+export const pixelIndex = (time: number): number => Math.max(0, (time - BEAM_OFFSET) * 4);
+/** Time when the beam draws a pixel: the inverse of pixelIndex */
+export const timeOfPixel = (x: number, y: number): number => Math.floor((y * NR_DMA_REC_HPOS * 4 + x + 2) / 4) + BEAM_OFFSET;
+
+/** Position of the beam, to show it. The first records are in the last line of the previous frame */
+export const beamPosition = (time: number): { line: number; slot: number } =>
+	({ line: (lineOf(time) + NR_DMA_REC_VPOS) % NR_DMA_REC_VPOS, slot: slotOf(time) });
+
 // measured in resource viewer
 export const displayLeft = 92;
 export const displayTop = 28;
@@ -221,7 +243,7 @@ export interface Blit {
 	cycleStart: number; // DMA cycles
 	vposStart: number;
 	hposStart: number;
-	cycleEnd?: number; // DMA cycles
+	cycleEnd?: number; // DMA cycles, after the last word. undefined: it goes on in the next frame
 	vposEnd?: number;
 	hposEnd?: number;
 	BLTSIZH: number;
@@ -240,7 +262,7 @@ export interface Copper {
 	vpos: number;
 	hpos: number;
 	address: number;
-	insn: CopperInstruction;
+	insn: CopperInstruction; // as read on the bus
 }
 
 export enum ChipsetFlags {
@@ -334,8 +356,8 @@ export function GetBlits(customRegs: Uint16Array, dmaRecords: DmaRecord[]): Blit
 					}
 					blits.push({
 						cycleStart: i,
-						vposStart: y,
-						hposStart: x,
+						vposStart: beamPosition(i).line,
+						hposStart: beamPosition(i).slot,
 						BLTSIZH,
 						BLTSIZV,
 						BLTCON0,
@@ -351,77 +373,69 @@ export function GetBlits(customRegs: Uint16Array, dmaRecords: DmaRecord[]): Blit
 			}
 			if(dmaRecord.evt & DmaEvents.BLITIRQ) {
 				if(blits.length && blits[blits.length - 1].vposEnd === undefined) {
-					blits[blits.length - 1].cycleEnd = i + 8; // why +8? if not, blitter is not finished
-					blits[blits.length - 1].vposEnd = y; // TODO: auch irgendwie +8
-					blits[blits.length - 1].hposEnd = x;
+					blits[blits.length - 1].cycleEnd = i + 8; // the last word can be written after the interrupt
+					blits[blits.length - 1].vposEnd = y; // see below
 				}
 				BlitTrace += `Line ${y.toString().padStart(3, ' ')} Cycle ${x.toString().padStart(3, ' ')}: BLITIRQ\n`;
 			}
 		}
 	}
 
+	blits.forEach((blit, index) => {
+		if(blit.cycleEnd === undefined)
+			return;
+		let end = Math.min(blit.cycleEnd, blits[index + 1]?.cycleStart ?? dmaRecords.length, dmaRecords.length);
+		while(end > blit.cycleStart + 1 && dmaRecords[end - 1].type !== DmaTypes.BLITTER)
+			end--;
+		blit.cycleEnd = end;
+		({ line: blit.vposEnd, slot: blit.hposEnd } = beamPosition(end - 1));
+	});
+
 	//console.log(BlitTrace);
 
 	return blits;
 }
 
-export function GetBlitCycles(dmaRecords: DmaRecord[]): number {
-	const regBLTSIZE = Custom.ByName("BLTSIZE").adr - 0xdff000;
-	const regBLTSIZH = Custom.ByName("BLTSIZH").adr - 0xdff000;
-
-	let cycles = 0;
-	let i = 0;
-	let lastStart = -1;
-	for(let y = 0; y < NR_DMA_REC_VPOS; y++) {
-		for(let x = 0; x < NR_DMA_REC_HPOS; x++, i++) {
-			const dmaRecord = dmaRecords[y * NR_DMA_REC_HPOS + x];
-			const reg = (dmaRecord.reg !== undefined && dmaRecord.reg < 0x200) ? dmaRecord.reg : (dmaRecord.addr - 0xdff000);
-			const isBlitStart = reg === regBLTSIZE || reg === regBLTSIZH;
-			if(isBlitStart) {
-				lastStart = i;
+/**
+ * Instructions run by the copper, from the words read on the bus: the list in memory at the start of the frame can be
+ * changed by the program during the frame
+ */
+export function GetCopper(dmaRecords: DmaRecord[]): Copper[] {
+	const COPINS = Custom.ByName("COPINS").adr - 0xdff000;
+	const jumps = [Custom.ByName("COPJMP1").adr - 0xdff000, Custom.ByName("COPJMP2").adr - 0xdff000];
+	const instructions: Copper[] = [];
+	let first: { cycle: number; word: number; addr: number } | undefined;
+	let last: number | undefined; // address of the last first word
+	let jumped = false;
+	dmaRecords.forEach((record, cycle) => {
+		if(record.type !== DmaTypes.COPPER)
+			return;
+		const word = record.dat & 0xffff;
+		const { addr } = record;
+		// FS-UAE does not record all the cycles: the second word of an instruction, or the first one, can be missing
+		if(first && !jumped && addr !== first.addr + 2)
+			first = undefined;
+		if(!first) {
+			const isSecond = last !== undefined && Math.abs(addr - last) < 64 && ((addr - last) & 3) !== 0;
+			if(record.reg === COPINS && !isSecond) {
+				first = { cycle, word, addr };
+				last = jumped ? undefined : addr;
 			}
-			if(dmaRecord.evt & DmaEvents.BLITIRQ) {
-				if(lastStart !== -1) {
-					cycles += i + 8 - lastStart;
-					lastStart = -1;
-				}
-			}
+			return;
 		}
-	}
-	return cycles;
-}
-
-export function GetCopper(chipMem: Uint8Array, dmaRecords: DmaRecord[]): Copper[] {
-	const insns: Copper[] = [];
-	const regCOPINS = Custom.ByName("COPINS").adr - 0xdff000;
-
-	let i = -2;
-	let lastinsn: CopperInstruction = null;
-	for(let y = 0; y < NR_DMA_REC_VPOS; y++) {
-		for(let x = 0; x < NR_DMA_REC_HPOS; x++, i++) {
-			if(i <= 0)
-				continue;
-			const dmaRecord = dmaRecords[i];
-			if(dmaRecord.type === DmaTypes.COPPER && dmaRecord.extra === DmaSubTypes.COPPER && dmaRecord.reg === regCOPINS) {
-				const first = (chipMem[dmaRecord.addr + 0] << 8) | chipMem[dmaRecord.addr + 1];
-				const second = (chipMem[dmaRecord.addr + 2] << 8) | chipMem[dmaRecord.addr + 3];
-				const insn = CopperInstruction.parse(first, second);
-				// skip fake instruction after copper jump
-				if(!(lastinsn && lastinsn.instructionType === CopperInstructionType.MOVE && (lastinsn as CopperMove).label.startsWith("COPJMP"))) {
-					insns.push({
-						cycle: i,
-						vpos: y,
-						hpos: x,
-						address: dmaRecord.addr,
-						insn
-					});
-				}
-				lastinsn = insn;
-			}
-		}
-	}
-
-	return insns;
+		// the two reads after a jump are not an instruction
+		if(!jumped)
+			instructions.push({
+				cycle: first.cycle,
+				vpos: beamPosition(first.cycle).line,
+				hpos: beamPosition(first.cycle).slot,
+				address: first.addr,
+				insn: CopperInstruction.parse(first.word, word)
+			});
+		jumped = !jumped && jumps.includes(record.reg);
+		first = undefined;
+	});
+	return instructions;
 }
 
 export enum ScreenType {
@@ -587,29 +601,6 @@ export function GetScreenFromCopper(copper: Copper[], chipsetFlags: number): ISc
 	return { type: ScreenType.copper, width: fetchWidth, height: displayHeight, planes, modulos, hires, ham };
 }
 
-export function GetScreenFromBlit(blit: Blit, amiga: IAmigaProfileExtra): IScreen {
-	const channel = BlitterChannel.D; // visualize D channel
-
-	// try to get number of planes from registered bitmap resource
-	let numPlanes = 5; // default
-	const resource = amiga.gfxResources.find((r) => blit.BLTxPT[channel] >= r.address && blit.BLTxPT[channel] < r.address + r.size);
-	if(resource && resource.bitmap)
-		numPlanes = resource.bitmap.numPlanes;
-
-	const width = blit.BLTSIZH * 16;
-	const height = blit.BLTSIZV / numPlanes;
-	const planes = [];
-	const modulos = [];
-
-	for(let p = 0; p < numPlanes; p++)
-		planes.push(blit.BLTxPT[channel] + p * (blit.BLTSIZH * 2 + blit.BLTxMOD[channel]));
-
-	const modulo = blit.BLTxMOD[channel] + (numPlanes - 1) * (blit.BLTSIZH * 2 + blit.BLTxMOD[channel]);
-	modulos.push(modulo, modulo);
-
-	return { type: ScreenType.normal, width, height, planes, modulos, hires: false, ham: false };
-}
-
 // returs chipMem after DMA requests up to endCycle
 // currently only CPU and blitter writes implemented
 export function GetMemoryAfterDma(memory: Memory, dmaRecords: DmaRecord[], endCycle: number): Memory {
@@ -635,6 +626,20 @@ export function GetMemoryAfterDma(memory: Memory, dmaRecords: DmaRecord[], endCy
 	}
 
 	return memoryAfter;
+}
+
+/** Custom register written by the CPU, with its offset. The writes of the DMA and of the copper have it in reg */
+export function getCpuCustomWrite({ reg, addr, dat }: DmaRecord): { reg: number; dat: number } | undefined {
+	if((reg & 0x1100) !== 0x1100 || addr < 0xdff000 || addr >= 0xdff200)
+		return undefined;
+	// the 68000 puts a byte on the two halves of the bus
+	return { reg: (addr - 0xdff000) & ~1, dat: (reg & 0xff) === 1 ? (dat & 0xff) * 0x101 : dat & 0xffff };
+}
+
+/** The record as a write to a custom register, if it is one of the CPU: like the writes of the copper, it is in reg */
+export function asRegisterWrite(record: DmaRecord): DmaRecord {
+	const write = getCpuCustomWrite(record);
+	return write ? { ...record, ...write } : record;
 }
 
 // returs custom registers after DMA requests up to endCycle
@@ -663,27 +668,30 @@ export function GetCustomRegsAfterDma(customRegs: number[], dmaRecords: DmaRecor
 					ignoreCopper = 2;
 			}
 
-			if(dmaRecord.reg === regDMACON) {
-				if(dmaRecord.dat & DMACONFlags.SETCLR)
-					customRegsAfter[regDMACON >>> 1] |= dmaRecord.dat & 0x7FFF;
+			const { reg, dat } = getCpuCustomWrite(dmaRecord) ?? dmaRecord;
+			if(reg === regDMACON) {
+				if(dat & DMACONFlags.SETCLR)
+					customRegsAfter[regDMACON >>> 1] |= dat & 0x7FFF;
 				else
-					customRegsAfter[regDMACON >>> 1] &= ~dmaRecord.dat;
-			} else if(Custom.ByOffs(dmaRecord.reg)?.rw & CustomReadWrite.write)
-				customRegsAfter[dmaRecord.reg >>> 1] = dmaRecord.dat;
+					customRegsAfter[regDMACON >>> 1] &= ~dat;
+			} else if(Custom.ByOffs(reg)?.rw & CustomReadWrite.write)
+				customRegsAfter[reg >>> 1] = dat;
 		}
 	}
 
 	return customRegsAfter;
 }
 
-export function GetAgaColorsAfterDma(customRegs: number[], agaColors: number[], dmaRecords: DmaRecord[], endCycle: number): number[] {
+/** agaColors: undefined for OCS and ECS */
+export function GetAgaColorsAfterDma(customRegs: number[], agaColors: number[] | undefined, dmaRecords: DmaRecord[], endCycle: number): number[] {
 	const regDMACON  = Custom.ByName("DMACON") .adr - 0xdff000;
 	const regCOPJMP1 = Custom.ByName("COPJMP1").adr - 0xdff000;
 	const regCOPJMP2 = Custom.ByName("COPJMP2").adr - 0xdff000;
 	const regCOLOR00 = Custom.ByName("COLOR00").adr - 0xdff000;
 	const regBPLCON3 = Custom.ByName("BPLCON3").adr - 0xdff000;
 	let bplcon3 = agaColors ? customRegs[regBPLCON3 >>> 1] : 0; // no AGA stuff for OCS
-	const colors = agaColors ? new Array(...agaColors) : new Array<number>(256);
+	const colors = agaColors ? [...agaColors]
+		: Array.from({ length: 32 }, (_, i) => OcsToAga(customRegs[(regCOLOR00 >>> 1) + i]));
 
 	let i = 0;
 	let ignoreCopper = 0;
@@ -704,15 +712,16 @@ export function GetAgaColorsAfterDma(customRegs: number[], agaColors: number[], 
 					ignoreCopper = 2;
 			}
 
-			if(dmaRecord.reg === regBPLCON3 && agaColors)
-				bplcon3 = dmaRecord.dat;
+			const { reg, dat } = asRegisterWrite(dmaRecord);
+			if(reg === regBPLCON3 && agaColors)
+				bplcon3 = dat;
 			// get AGA color
-			if(dmaRecord.reg >= regCOLOR00 && dmaRecord.reg < regCOLOR00 + 32 * 2) {
-				const c = ((dmaRecord.reg - regCOLOR00) >>> 1) + (bplcon3 >>> 13) * 32;
+			if(reg >= regCOLOR00 && reg < regCOLOR00 + 32 * 2) {
+				const c = ((reg - regCOLOR00) >>> 1) + (bplcon3 >>> 13) * 32;
 				if(!(bplcon3 & BPLCON3Flags.LOCT))
-					colors[c] = OcsToAga(dmaRecord.dat);
+					colors[c] = OcsToAga(dat);
 				else
-					colors[c] = (colors[c] & 0xf0f0f0) | (OcsToAga(dmaRecord.dat) & 0x0f0f0f);
+					colors[c] = (colors[c] & 0xf0f0f0) | (OcsToAga(dat) & 0x0f0f0f);
 			}
 		}
 	}
@@ -727,7 +736,7 @@ export function GetPrevCustomRegWriteTime(index: number, cycle: number, dmaRecor
 	for(let y = 0; y < NR_DMA_REC_VPOS && i < cycle; y++) {
 		for(let x = 0; x < NR_DMA_REC_HPOS && i < cycle; x++, i++) {
 			const dmaRecord = dmaRecords[y * NR_DMA_REC_HPOS + x];
-			if(dmaRecord.reg === (index << 1))
+			if(asRegisterWrite(dmaRecord).reg === (index << 1))
 				prevCycle = i;
 		}
 	}
@@ -740,7 +749,7 @@ export function GetNextCustomRegWriteTime(index: number, cycle: number, dmaRecor
 	for(let y = 0; y < NR_DMA_REC_VPOS; y++) {
 		for(let x = 0; x < NR_DMA_REC_HPOS; x++, i++) {
 			const dmaRecord = dmaRecords[y * NR_DMA_REC_HPOS + x];
-			if(i > cycle && dmaRecord.reg === (index << 1))
+			if(i > cycle && asRegisterWrite(dmaRecord).reg === (index << 1))
 				return i;
 		}
 	}
@@ -800,7 +809,8 @@ export function GetPaletteFromMemory(memory: Memory, addr: number, numEntries: n
 	return [...palette, ...ehbPalette];
 }
 
-export function GetPaletteFromCopper(copper: Copper[]): number[] {
+/** customRegs: for the colors that the copper does not write */
+export function GetPaletteFromCopper(copper: Copper[], customRegs: number[]): number[] {
 	const regCOLOR00 = Custom.ByName("COLOR00").adr - 0xdff000;
 	const palette = new Array<number>(64).fill(0);
 	for(const c of copper) {
@@ -812,6 +822,7 @@ export function GetPaletteFromCopper(copper: Copper[]): number[] {
 			}
 		}
 	}
+	GetPaletteFromCustomRegs(new Uint16Array(customRegs)).forEach((color, i) => palette[i] ||= color);
 	return palette;
 }
 

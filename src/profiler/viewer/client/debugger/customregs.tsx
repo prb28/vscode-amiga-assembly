@@ -16,6 +16,9 @@ import { useWheelHack } from '../useWheelHack';
 import { Scrollable } from '../scrollable';
 import { StyledMarkdown } from '../styledMarkdown';
 
+/** Registers of a line of the view: the two halves of a pointer are together */
+const writtenWith = (index: number) => Custom.ByIndex(index).special & CustomSpecial.pth ? [index, index + 1] : [index];
+
 export const CustomRegsView: FunctionComponent<{
 	frame: number;
 	time: number;
@@ -59,18 +62,14 @@ export const CustomRegsView: FunctionComponent<{
 
 	const renderReg = useCallback((index: number) => {
 		const navPrev = useCallback(() => {
-			let newCycle = GetPrevCustomRegWriteTime(index, dmaTime, MODELS[frame].amiga.dmaRecords);
-			if(Custom.ByIndex(index).special & CustomSpecial.pth)
-				newCycle = Math.max(newCycle || dmaTime, GetPrevCustomRegWriteTime(index + 1, dmaTime, MODELS[frame].amiga.dmaRecords));
-			if(newCycle !== undefined)
-				setTime(DmaCyclesToCpuCycles(newCycle));
+			const cycles = writtenWith(index).map((i) => GetPrevCustomRegWriteTime(i, dmaTime, MODELS[frame].amiga.dmaRecords)).filter((cycle) => cycle !== undefined);
+			if(cycles.length)
+				setTime(DmaCyclesToCpuCycles(Math.max(...cycles)));
 		}, [dmaTime, frame]);
 		const navNext = useCallback(() => {
-			let newCycle = GetNextCustomRegWriteTime(index, dmaTime, MODELS[frame].amiga.dmaRecords);
-			if(Custom.ByIndex(index).special & CustomSpecial.pth)
-				newCycle = Math.min(newCycle || dmaTime, GetNextCustomRegWriteTime(index + 1, dmaTime, MODELS[frame].amiga.dmaRecords));
-			if(newCycle !== undefined)
-				setTime(DmaCyclesToCpuCycles(newCycle));
+			const cycles = writtenWith(index).map((i) => GetNextCustomRegWriteTime(i, dmaTime, MODELS[frame].amiga.dmaRecords)).filter((cycle) => cycle !== undefined);
+			if(cycles.length)
+				setTime(DmaCyclesToCpuCycles(Math.min(...cycles)));
 		}, [dmaTime, frame]);
 	
 		const Nav = <div class={styles.nav}>

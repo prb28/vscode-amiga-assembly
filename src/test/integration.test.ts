@@ -120,7 +120,7 @@ describe('WinUAE Integration test', () => {
                 return Promise.all([
                     dc.configurationSequence(),
                     dc.launch(launchArgs),
-                    dc.assertStoppedLocation('entry', { line: 58 })
+                    dc.assertStoppedLocation('entry', { line: 42 })
                 ]);
             });
             it('should profile frames', async function () {

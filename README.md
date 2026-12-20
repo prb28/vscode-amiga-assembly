@@ -19,14 +19,14 @@ is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubu
 - see [Breaking changes](https://github.com/prb28/vscode-amiga-assembly/wiki/Breaking-Changes) for more details
 - 1.9: some syntax coloring scopes are renamed, update your `editor.tokenColorCustomizations` (see [Breaking changes](https://github.com/prb28/vscode-amiga-assembly/wiki/Breaking-Changes#19))
 
-## New in 1.9
-- *LinuxJedi* Debugging with the [Copperline](https://github.com/CopperlineHQ/Copperline) emulator
-- Syntax coloring rewritten
-- Hover on a register written with a value marks the bits set in the register documentation
-- Formatter option to put a space after the operands commas (`amiga-assembly.format.spaceAfterComma`)
-- Local labels starting with `@`, with a quick fix to convert them for vasm
-- Folding of local labels
-- A lot of fixes (see the [changelog](CHANGELOG.md))
+## New in 1.10
+- Profiler: `Amiga Assembly: Profile a frame` shows, during a debug session, where the time of a frame goes: flame graph, cost of each instruction (also in the source files), bus usage, blits, copper list, registers and memory. Two profiles can be compared. Available with the bundled WinUAE and FS-UAE, and with Copperline (in the VS Code profile viewer)
+- `Inside the Amiga` view in the profiles of WinUAE and FS-UAE: a line of the screen in slow motion, to see what the CPU, the blitter, the Copper and the DMA do at the same time, and where the color of a pixel comes from
+- Choice of the Amiga to emulate with the same `machine` setting for all the emulators, and the command `Amiga Assembly: Configure the Amiga machine` (Amiga 500 only for now)
+- Example workspace with a menu of commented examples: Copper, bitplanes, sprites, blitter, CPU and blitter in parallel, audio, and a complete demo
+- Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux and macOS (no profiler)
+- vasm, vlink and the adftools run inside VS Code, compiled to WebAssembly
+- More details in the [changelog](CHANGELOG.md)
 
 ### Other features
 ### Run and Debug
@@ -110,6 +110,13 @@ The assembly language will be formatted with the standard shortcuts :
 
 
 ## Release Notes
+
+## New in 1.10
+- Profiler, with the `Inside the Amiga` view
+- `machine` setting to choose the Amiga to emulate
+- New examples in the example workspace
+- Debugging with the official WinUAE 6.1 or later
+- vasm, vlink and the adftools compiled to WebAssembly
 
 ## New in 1.9
 - *LinuxJedi* Debugging with the [Copperline](https://github.com/CopperlineHQ/Copperline) emulator

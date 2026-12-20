@@ -9,6 +9,10 @@
             "program": "${workspaceFolder}/uae/dh0/gencop",
             "remoteProgram": "SYS:gencop",
             "emulatorType": "winuae",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0"
+            },
             "emulatorArgs": [
                 "-s",
                 "filesystem=rw,dh0:${workspaceFolder}/uae/dh0",
@@ -23,6 +27,10 @@
             "program": "${workspaceFolder}/uae/dh0/gencop",
             "remoteProgram": "SYS:gencop",
             "emulatorType": "winuae6",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0"
+            },
             // Path of the official WinUAE 6.1 or later: https://www.winuae.net
             // Default installation paths: change them if WinUAE is installed elsewhere
             "windows": {
@@ -61,6 +69,10 @@
             "program": "${workspaceFolder}/uae/dh0/gencop",
             "remoteProgram": "SYS:gencop",
             "emulatorType": "fs-uae",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0"
+            },
             "emulatorArgs": [
                 "--hard_drive_0=${workspaceFolder}/uae/dh0",
                 "--automatic_input_grab=0"
@@ -72,6 +84,10 @@
             "request": "launch",
             "name": "Copperline Debug",
             "emulatorType": "copperline",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0"
+            },
             "program": "${workspaceFolder}/uae/dh0/gencop",
             "stopOnEntry": true,
             "copperlineOptions": {

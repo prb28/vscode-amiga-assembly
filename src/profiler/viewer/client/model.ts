@@ -347,7 +347,7 @@ export const buildModel = (profile: ICpuProfileRaw, memory?: Memory): IProfileMo
 		}
 	}
 	if(model.amiga) {
-		model.copper = GetCopper(model.memory.chipMem, model.amiga.dmaRecords);
+		model.copper = GetCopper(model.amiga.dmaRecords);
 		const customRegs = new Uint16Array(model.amiga.customRegs);
 		model.blits = GetBlits(customRegs, model.amiga.dmaRecords);
 	}

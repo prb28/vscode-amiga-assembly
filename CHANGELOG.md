@@ -4,14 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-### [1.9.2] - pre-release
-- The build uses `vasmm68k_mot`, `vlink` and the adftools compiled to WebAssembly by default: they run inside VS Code, without starting a process. Set `command` in the `vasm` / `vlink` configuration of the `amigaassembly` task, or `ADFToolsParentDir` in its `adfgenerator` configuration, to use executables, as before (existing tasks that set them keep the executables)
-- Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux x64 and macOS Apple Silicon: `emulatorType: "winuae6"`, with the path of WinUAE in `emulatorBin`. The copper thread is only available with the bundled emulators
+### [1.10.0] - pre-release
 - Profiler: during a debug session, the commands `Amiga Assembly: Profile a frame` and `Profile several frames...` (also in the debug toolbar) show where the time of a frame goes: flame graph of the routines, cost of each instruction, use of the bus, blits, copper list, registers and memory. The costs are also shown in the source files. It works with the bundled WinUAE and FS-UAE, and with Copperline (shown by the profile viewer of VS Code; 1.4.0 or later recommended, older versions can capture fewer frames than asked); the official WinUAE 6.1 has no profiler
   - The time spent to wait for the blitter, or for the next frame, is separated from the work: these loops are found in any program, without any setting, and the time left in the frame is shown
   - The `Compare` tab shows the differences with an older profile, for each routine and each line
+  - The `Inside the Amiga` view, at the top of the profile, shows a line of the screen in slow motion to learn how the machine works: what the CPU, the blitter, the Copper and the DMA do at the same time, who has the bus, when one waits for another, and where the color of a pixel comes from. A map beside the picture shows which devices work in each line. The bitplanes are shown as they are in memory, with the word under the beam and the bits that make the number of the color, and so are the sprites. For the blitter, the sources and the destination are shown as pictures that fill while it works, with the operation between them; and for the pixel under the beam, the blit or the routine that has written it, also when it is in a previous frame of the capture (a program that prepares its picture one frame ahead). With FS-UAE, about 10 % of each line and the last lines are shown as not recorded: its profiler leaves them out
+  - The registers written by the CPU are followed in the frame, as those written by the Copper: the colors and the `Custom Registers` were those of the start of the frame
   - The viewer comes from [vscode-amiga-debug](https://github.com/BartmanAbyss/vscode-amiga-debug) by Bartman/Abyss
-- The example workspace is now a small demo with the blitter, sprites, the copper, audio DMA and an interrupt, to try the debugger and the profiler: existing projects are not changed
+- Choice of the Amiga to emulate, with the same setting for all the emulators: `"machine": { "model": "A500", "slowRam": "512K", "kickstart": "..." }` in the launch configuration. `slowRam` is `512K` or `0`, `kickstart` is optional. Only the Amiga 500 (OCS, PAL) is available for now; the options in `emulatorArgs` and `copperlineOptions` have priority, so the existing configurations are not changed
+  - The command `Amiga Assembly: Configure the Amiga machine` asks for the memory and the ROM, writes them in `launch.json`, and proposes to change the CPU of the build in `tasks.json` if it is not a 68000
+  - The launch configurations of the example workspace have this setting: with the bundled WinUAE, they were run with the more recent ECS Agnus
+- The example workspace starts with a menu of examples, to see how the Amiga works one part at a time: the Copper, the bitplanes, the sprites, the blitter, the CPU and the blitter in parallel, the audio DMA, then a complete demo. Each one has its own short source file (`example_*.s`), with comments that say what to look at in the `Inside the Amiga` view. Existing projects are not changed
+
+### [1.9.2] - pre-release
+- The build uses `vasmm68k_mot`, `vlink` and the adftools compiled to WebAssembly by default: they run inside VS Code, without starting a process. Set `command` in the `vasm` / `vlink` configuration of the `amigaassembly` task, or `ADFToolsParentDir` in its `adfgenerator` configuration, to use executables, as before (existing tasks that set them keep the executables)
+- Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux x64 and macOS Apple Silicon: `emulatorType: "winuae6"`, with the path of WinUAE in `emulatorBin`. The copper thread is only available with the bundled emulators
+
 
 ### [1.9.1] - 2026-11-22
 - [Pull #387](https://github.com/prb28/vscode-amiga-assembly/pull/387) Copperline: memory formats and the DISASSEMBLED MEMORY view - (from LinuxJedi)

@@ -47,6 +47,9 @@ const HUNKS = [
     hunk(1, [['other', 0]], [[9, 0]]),
 ];
 
+/** Place in the file of FS-UAE of the first record of the second line: it has 288 records per line, 29 of 256 are not written */
+const FS_UAE_SECOND_LINE = 288 - 29;
+
 /** A capture, as the emulators write it */
 function captureFile(samples: [pc: number | undefined, cycles: number, sp: number][], dmaRecordSize: number): Buffer {
     const u32 = (...values: number[]) => {
@@ -58,9 +61,19 @@ function captureFile(samples: [pc: number | undefined, cycles: number, sp: numbe
     MEMORY.forEach((word, address) => chipMem.writeUInt16BE(word, address));
     const dma = Buffer.alloc(dmaRecordSize * DMA_HPOS * DMA_VPOS, 0);
     const start = dmaRecordSize - 58;
-    for (let o = start; o < dma.length; o += dmaRecordSize) {
+    for (let i = 0, o = start; o < dma.length; i++, o += dmaRecordSize) {
         dma.writeUInt16LE(0xffff, o);
+        if (start > 0) {
+            // FS-UAE: position of the record, -1 when it is not used, or free (one in three here)
+            const place = Math.floor(i / DMA_HPOS) * 256 + (i % DMA_HPOS);
+            const used = place % 288 < DMA_HPOS && i % 3 !== 0;
+            dma.writeInt32LE(used ? place % 288 : -1, o - start);
+            dma.writeInt32LE(used ? Math.floor(place / 288) : 0, o - start + 4);
+        }
     }
+    // second line, cycle 5
+    const second = (start > 0 ? FS_UAE_SECOND_LINE : DMA_HPOS) + 5;
+    dma.writeUInt16LE(0x180, second * dmaRecordSize + start);
     dma.writeUInt16LE(0x1002, start);
     dma.writeUInt32LE(CODE + 2, start + 12);
     dma.writeInt16LE(2, start + 29);
@@ -325,6 +338,11 @@ describe('Profiler', () => {
                 expect(file.sections).to.eql([CODE, CODE_2]);
                 expect(file.frames[0].dmaRecords).to.have.length(DMA_HPOS * DMA_VPOS);
                 expect(file.frames[0].dmaRecords[0]).to.include({ reg: 0x1002, addr: CODE + 2, type: 2 });
+                expect(file.frames[0].dmaRecords.findIndex(({ reg }) => reg === 0x180)).to.equal(DMA_HPOS + 5);
+                // only the file of FS-UAE is incomplete
+                expect(file.frames[0].dmaRecords[DMA_HPOS * DMA_VPOS - 1].missing).to.equal(size === 70 ? true : undefined);
+                const missing = (line: number) => file.frames[0].dmaRecords.slice(line * DMA_HPOS, (line + 1) * DMA_HPOS).filter((r) => r.missing).length;
+                expect([0, 1, 2, 100].map(missing)).to.eql(size === 70 ? [0, 29, 29, 29] : [0, 0, 0, 0]);
                 expect(file.frames[0].screenshot).to.equal('data:image/png;base64,YWJjZA==');
                 const [profile] = new ProfileBuilder(file, new ProgramSymbols(HUNKS, file.sections)).build();
                 expect(costs(profile)).to.eql({ '/main': 22, '/main/sub': 20 });

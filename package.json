@@ -285,6 +285,10 @@
 				"title": "Amiga Assembly: Clear storage of data breakpoints"
 			},
 			{
+				"command": "amiga-assembly.configure-machine",
+				"title": "Amiga Assembly: Configure the Amiga machine"
+			},
+			{
 				"command": "amiga-assembly.profile-frame",
 				"title": "Amiga Assembly: Profile a frame",
 				"icon": "$(flame)",
@@ -387,6 +391,44 @@
 								},
 								"default": [],
 								"description": "Additional CLI args to pass to emulator program. Remote debugger args are added automatically"
+							},
+							"machine": {
+								"type": "object",
+								"description": "Amiga to emulate, with any emulator. The options of emulatorArgs and copperlineOptions have priority. Use the command 'Amiga Assembly: Configure the Amiga machine' to set it.",
+								"default": {
+									"model": "A500",
+									"slowRam": "512K"
+								},
+								"properties": {
+									"model": {
+										"type": "string",
+										"enum": [
+											"A500"
+										],
+										"enumDescriptions": [
+											"Amiga 500: 68000 at 7 MHz, original chipset (OCS), 512 KB of chip RAM, PAL"
+										],
+										"default": "A500"
+									},
+									"slowRam": {
+										"type": "string",
+										"enum": [
+											"512K",
+											"0"
+										],
+										"enumDescriptions": [
+											"512 KB trapdoor expansion, at $C00000: the most common Amiga 500",
+											"No expansion: only the 512 KB of chip RAM"
+										],
+										"description": "Slow RAM size",
+										"default": "512K"
+									},
+									"kickstart": {
+										"type": "string",
+										"description": "Path of a Kickstart ROM. When it is not set, the emulators use the free AROS ROM (the official WinUAE can use a Kickstart it already knows)."
+									}
+								},
+								"additionalProperties": false
 							},
 							"copperlineAdapter": {
 								"type": "string",
@@ -1352,6 +1394,7 @@
 		"@vscode/debugadapter": "^1.68.0",
 		"@vscode/debugprotocol": "^1.68.0",
 		"glob": "^14.0.2",
+		"jsonc-parser": "^3.3.1",
 		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.6/uae-dap-1.2.0-winuae6.6.tgz",
 		"winston": "^3.19.0",
 		"winston-transport": "^4.9.0"

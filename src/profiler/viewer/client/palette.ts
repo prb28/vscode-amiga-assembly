@@ -11,6 +11,8 @@ const SYSTEM = '#858585';
 /** The CPU does nothing useful: paler than the routines */
 export const waitColors: Record<WaitKind, string> = { blitter: '#b9c98a', idle: '#c9ced6' };
 export const WORK_COLOR = SERIES[0];
+/** The CPU cannot work: the blitter keeps the bus. The color of the refused slots in the view Inside the Amiga */
+export const STOPPED_COLOR = '#e5484d';
 export const INK = '#0b0b0b';
 
 const isSystem = (name: string) => name.startsWith('[');
