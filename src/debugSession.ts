@@ -10,8 +10,11 @@ import { ConfigurationHelper } from './configurationHelper';
 import { DataBreakpointSizesStorage } from './breakpointStorage';
 import { ExtensionState } from './extension';
 import { VASMCompiler } from './vasm';
+import { ExecutorHelper } from './execHelper';
 import * as fs from 'fs';
-import { VasmSourceConstantResolver } from 'uae-dap/out/src/vasm';
+import * as os from 'os';
+import * as winston from 'winston';
+import { VasmOptions, VasmSourceConstantResolver } from 'uae-dap/out/src/vasm';
 import { SourceConstantResolver } from 'uae-dap/out/src/variableManager';
 import { parseHunksFromFile } from 'uae-dap/out/src/amigaHunkParser';
 import { parseVlinkMappingsFile } from 'uae-dap/out/src/vlinkMappingsParser';
@@ -23,14 +26,46 @@ import { PROFILE_REQUEST, ProfileRequestArguments } from './profiler/profileComm
 import { ProgramSymbols } from './profiler/programSymbols';
 
 /**
- * Reads the constants (EQU / =) of the sources with vasm, as uae-dap does.
+ * Reads the constants (EQU / =) of the sources with vasm, as uae-dap does: with the vasm compiled to WebAssembly
+ * of the extension, or with the binary set in the launch configuration.
  * The vasm binary for Windows writes CRLF line endings, which make uae-dap read the names with a leading '\n':
  * the names are trimmed.
  */
 export class TrimmedSourceConstantResolver extends VasmSourceConstantResolver {
+    constructor(private readonly options: VasmOptions = {}) {
+        super(options);
+    }
+
     async getSourceConstants(sourceFiles: string[]): Promise<Record<string, number>> {
+        if (!this.options.binaryPath) {
+            return this.options.parseSource === false ? {} : this.getSourceConstantsWithWasm(sourceFiles);
+        }
         const constants = await super.getSourceConstants(sourceFiles);
         return Object.fromEntries(Object.entries(constants).map(([name, value]) => [name.trim(), value]));
+    }
+
+    private async getSourceConstantsWithWasm(sourceFiles: string[]): Promise<Record<string, number>> {
+        const vasm = ExecutorHelper.loadWasmTool(path.join(ExtensionState.getCurrent().getResourcesPath(), VASMCompiler.WASM_MODULE));
+        const constants: Record<string, number> = {};
+        const directory = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'amiga-constants-'));
+        try {
+            const output = path.join(directory, 'constants');
+            for (const source of sourceFiles) {
+                // The 'test' output of vasm lists the symbols
+                const { exitCode, stderr } = await vasm.run([...(this.options.args ?? []), '-Ftest', '-quiet', '-o', output, source]);
+                if (exitCode !== 0) {
+                    winston.error(`Error reading the constants of ${source}: ${stderr}`);
+                    continue;
+                }
+                const text = await fs.promises.readFile(output, 'latin1');
+                for (const match of text.matchAll(/^(\S+) EXPR\((-?\d+)=0x[0-9a-f]+\) (UNUSED )?EQU/gm)) {
+                    constants[match[1]] = parseInt(match[2], 10);
+                }
+            }
+        } finally {
+            await fs.promises.rm(directory, { recursive: true, force: true });
+        }
+        return constants;
     }
 }
 
@@ -67,28 +102,7 @@ export function prepareLaunchRequestArgs(
 
     args.memoryFormats = memoryFormatsFromSettings();
 
-    // uae-dap reads the source constants (EQU / =) with vasm, using its wasm build by default. On Windows that
-    // build cannot open absolute paths, so no constant is found and hovering one shows 'undefined'.
-    // Use the vasm binary of the extension instead, unless the launch config sets one.
-    if (!args.vasm?.binaryPath) {
-        const binaryPath = defaultVasmBinaryPath();
-        if (binaryPath) {
-            args.vasm = { ...args.vasm, binaryPath };
-        }
-    }
-
     return args;
-}
-
-/**
- * Path of the vasm binary bundled with the extension, or undefined when it is not found
- */
-export function defaultVasmBinaryPath(): string | undefined {
-    const command = substituteVariables(VASMCompiler.BUNDLED_EXECUTABLE, true, {
-        extensionState: ExtensionState.getCurrent(),
-    });
-    const candidates = process.platform === 'win32' ? [`${command}.exe`, command] : [command];
-    return candidates.find((c) => fs.existsSync(c) && fs.statSync(c).isFile());
 }
 
 /**

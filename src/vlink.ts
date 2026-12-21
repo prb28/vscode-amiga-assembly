@@ -24,7 +24,7 @@ export interface VlinkBuildProperties {
  * Class to manage the VLINK linker
  */
 export class VLINKLinker {
-    /** vlink executable bundled with the extension (vbcc runs it) */
+    /** Launcher of the vlink compiled to WebAssembly, for the terminals and the makefiles */
     static readonly BUNDLED_EXECUTABLE = "${config:amiga-assembly.binDir}/vlink";
     /** Module of the vlink compiled to WebAssembly, in the resources folder */
     static readonly WASM_MODULE = path.join("wasm", "vlink_wasm.js");
@@ -120,11 +120,11 @@ export class VLINKLinker {
     }
 
     /**
-     * Checks if the vlink compiled to WebAssembly is used: when no command is set
+     * Checks if the vlink compiled to WebAssembly is used: when no command is set, or the one of the extension
      * @param conf Configuration
      */
     usesWasm(conf: VlinkBuildProperties): boolean {
-        return !conf.command?.trim();
+        return ExecutorHelper.usesWasm(conf.command, "vlink");
     }
 
     /**

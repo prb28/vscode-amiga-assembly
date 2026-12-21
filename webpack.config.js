@@ -55,7 +55,9 @@ const config = {
     plugins: [
         new CopyPlugin({
             patterns: [
-                { from: 'node_modules/uae-dap/wasm', to: 'wasm' },
+                { from: 'node_modules/uae-dap/wasm', to: 'wasm', globOptions: { ignore: ['**/vasmm68k_mot*'] } },
+                // the vasm of the extension, for the uaeDapAdapter process
+                { from: 'resources/wasm/uaeDapVasm.js', to: 'wasm/vasmm68k_mot', toType: 'file' },
                 { from: 'node_modules/uae-dap/bin', to: 'bin' },
             ],
         }),

@@ -25,7 +25,7 @@ is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubu
 - Choice of the Amiga to emulate with the same `machine` setting for all the emulators, and the command `Amiga Assembly: Configure the Amiga machine` (Amiga 500 only for now)
 - Example workspace with a menu of commented examples: Copper, bitplanes, sprites, blitter, CPU and blitter in parallel, audio, and a complete demo
 - Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux and macOS (no profiler)
-- vasm, vlink and the adftools run inside VS Code, compiled to WebAssembly
+- vasm, vlink and the adftools run inside VS Code, compiled to WebAssembly, as well as vbcc in the terminals
 - More details in the [changelog](CHANGELOG.md)
 
 ### Other features
@@ -36,19 +36,19 @@ is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubu
 
 ## Features
 ### VASM and VLINK integration
-You can compile your program with [VASM](http://sun.hasenbraten.de/vasm/) and [VLINK](http://sun.hasenbraten.de/vlink/).
+You can compile your program with [VASM](http://www.compilers.de/vasm.html) and [VLINK](http://sun.hasenbraten.de/vlink/).
 
-By default the build uses `vasmm68k_mot`, `vlink` and the adftools (ADF disk generation) compiled to WebAssembly, bundled with the extension: they run inside VS Code, the same way on every platform. To use executables instead, set their path in the configuration of your `amigaassembly` task: `command` for `vasm` and `vlink`, `ADFToolsParentDir` (directory of `adfcreate`, `adfcopy`, `adfinst`, `adfmakedir`) for `adfgenerator`. For example, with the executables bundled with the extension:
+By default the build uses `vasmm68k_mot`, `vlink` and the adftools (ADF disk generation) compiled to WebAssembly, bundled with the extension: they run inside VS Code, the same way on every platform. To use executables instead, set their path in the configuration of your `amigaassembly` task: `command` for `vasm` and `vlink`, `ADFToolsParentDir` (directory of `adfcreate`, `adfcopy`, `adfinst`, `adfmakedir`) for `adfgenerator`. For example:
 
 ```json
 "vasm": {
     "enabled": true,
-    "command": "${config:amiga-assembly.binDir}/vasmm68k_mot",
+    "command": "/path/to/vasmm68k_mot",
     "args": ["-m68000", "-Fhunk", "-linedebug"]
 },
 "vlink": {
     "enabled": true,
-    "command": "${config:amiga-assembly.binDir}/vlink",
+    "command": "/path/to/vlink",
     ...
 },
 "adfgenerator": {
@@ -58,6 +58,20 @@ By default the build uses `vasmm68k_mot`, `vlink` and the adftools (ADF disk gen
 ```
 
 ![Output window screenshot](images/buildworkspace.gif)
+
+### VBCC
+The C compiler [vbcc](http://www.compilers.de/vbcc.html) is bundled too, with its configurations (`kick13`, `aos68k`...) and libraries. Run `vc` from the directory of the `amiga-assembly.binDir` setting, in a terminal, a makefile or a `shell` task:
+
+```json
+{
+    "label": "compile C",
+    "type": "shell",
+    "command": "${config:amiga-assembly.binDir}/vc",
+    "args": ["+kick13", "-o", "uae/dh0/myprogram", "main.c"]
+}
+```
+
+`vc`, `vbccm68k`, `vasmm68k_mot` and `vlink` are launchers of the tools compiled to WebAssembly. They need no installation in VS Code, and `node` in the `PATH` outside of it. `VBCC` is set to their directory if it is not defined.
 
 ### Motorola 68K Assembly Language Support
 This feature is based on the work of Steve Saunders for Sublime Text m68k extension, it's available at https://github.com/stevenjs/M68k-Assembly. Some keywords have been added to be more accurate with the Amiga assembly.
@@ -300,6 +314,10 @@ The assembly language will be formatted with the standard shortcuts :
 See the [WIKI](https://github.com/prb28/vscode-amiga-assembly/wiki) for detailed credits.
 
 ## Misc License
+The build uses [vasm](http://www.compilers.de/vasm.html) by Dr. Volker Barthelmann, compiled to WebAssembly. vasm is copyright 2002-2026 by Volker Barthelmann: it may be redistributed without modifications and used for non-commercial purposes; commercial usage is allowed when the target CPU is M68k and the target OS is AmigaOS. It is not covered by the license of this extension: the complete text is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Similar terms apply to the two other tools compiled to WebAssembly: [vlink](http://sun.hasenbraten.de/vlink/), copyright 1995-2026 by Frank Wille (commercial usage allowed when the target OS is AmigaOS/68k), and [vbcc](http://www.compilers.de/vbcc.html), copyright 1995-2025 by Volker Barthelmann (commercial usage allowed when the target CPU is M68k and the target OS is AmigaOS). vbcc contains the preprocessor ucpp, copyright 1999, 2000 by Thomas Pornin.
+
 The licenses of the bundled third party code are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The profile viewer comes from [vscode-amiga-debug](https://github.com/BartmanAbyss/vscode-amiga-debug) by Bartman/Abyss (GPL-3.0).
 
 Amiga and the boing ball are licensed by [Cloanto Coporation](https://cloanto.com)

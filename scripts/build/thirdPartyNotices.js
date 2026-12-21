@@ -1,6 +1,6 @@
 // Writes THIRD_PARTY_NOTICES.md: the licenses of the code bundled by webpack in dist/ (shipped in the .vsix).
 // The npm packages are those found in the source maps: run `npm run webpack` before.
-// The code copied in src/profiler/viewer is listed by hand below.
+// The tools of resources/wasm and the code copied in src/profiler/viewer are listed by hand below.
 // Usage: node scripts/build/thirdPartyNotices.js [--check]   (--check: fails if the file is not up to date)
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +32,112 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.`;
 
 const GPL = 'GPL-3.0: see the LICENSE file of this extension.';
+
+/** Tools compiled to WebAssembly in resources/wasm */
+const TOOLS = [
+    {
+        name: 'vasm',
+        version: '2.0g',
+        url: 'http://www.compilers.de/vasm.html',
+        note:
+            'Assembler by Dr. Volker Barthelmann, from the source snapshot of this page, compiled to WebAssembly ' +
+            '(`resources/wasm/vasmm68k_mot_wasm.js` and `.wasm`). The M68k backend, the Motorola syntax module and the ' +
+            'hunk output module are copyright 2002-2026 Frank Wille. License, from the documentation of vasm:',
+        text: `vasm is copyright in 2002-2026 by Volker Barthelmann.
+
+This archive may be redistributed without modifications and used
+for non-commercial purposes.
+
+An exception for commercial usage is granted, provided that the target
+CPU is M68k and the target OS is AmigaOS. Resulting binaries may be
+distributed commercially without further licensing.
+
+In all other cases you need my written consent.
+
+Certain modules may fall under additional copyrights.`,
+    },
+    {
+        name: 'vlink',
+        version: '0.18b',
+        url: 'http://sun.hasenbraten.de/vlink/',
+        note:
+            'Linker by Frank Wille, compiled to WebAssembly (`resources/wasm/vlink_wasm.js` and `.wasm`). ' +
+            'License, from the documentation of vlink:',
+        text: `vlink is copyright 1995-2026 by Frank Wille.
+
+This archive may be redistributed without modifications and used
+for non-commercial purposes.
+
+An exception for commercial usage is granted, provided that the
+target OS is AmigaOS/68k. Resulting binaries may be distributed
+commercially without further licensing.
+
+In all other cases you need my written consent.`,
+    },
+    {
+        name: 'vbcc',
+        version: '0.9i pre',
+        url: 'http://www.compilers.de/vbcc.html',
+        note:
+            'C compiler by Dr. Volker Barthelmann, compiled to WebAssembly (`vbccm68k_wasm`, `vbccm68ks_wasm` and ' +
+            '`vc_wasm`, `.js` and `.wasm`, in `resources/wasm`). It contains the preprocessor ucpp by Thomas Pornin. ' +
+            'Licenses, from the documentation of vbcc:',
+        text: `vbcc is copyright in 1995-2025 by Volker Barthelmann.
+
+This archive may be redistributed without modifications and used
+for non-commercial purposes.
+
+An exception for commercial usage is granted, provided that the target
+CPU is M68k and the target OS is AmigaOS. Resulting binaries may be
+distributed commercially without further licensing.
+
+An exception for commercial usage is granted, provided that the target
+CPU is 6502 with MEGA65 extensions and the target HW is MEGA65.
+Resulting binaries may be
+distributed commercially without further licensing.
+
+In all other cases you need my written consent.
+
+This copyright applies to vc, vbcc, vsc and vcpr.
+
+This archive may contain other tools (e.g. assemblers or linkers)
+which do not fall under this license. Please consult the corresponding
+documentation of these tools.
+
+vbcc contains the preprocessor ucpp by Thomas Pornin. Included is the
+copyright notice of ucpp (note that this license does not apply to vbcc
+or any other part of this distribution):
+
+/*
+ * (c) Thomas Pornin 1999, 2000
+ *
+ * Redistribution and use in source and binary forms, with or without
+ * modification, are permitted provided that the following conditions
+ * are met:
+ * 1. Redistributions of source code must retain the above copyright
+ *    notice, this list of conditions and the following disclaimer.
+ * 2. Redistributions in binary form must reproduce the above copyright
+ *    notice, this list of conditions and the following disclaimer in the
+ *    documentation and/or other materials provided with the distribution.
+ * 4. The name of the authors may not be used to endorse or promote
+ *    products derived from this software without specific prior written
+ *    permission.
+ *
+ * THIS SOFTWARE IS PROVIDED \`\`AS IS'' AND WITHOUT ANY EXPRESS OR
+ * IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ * ARE DISCLAIMED. IN NO EVENT SHALL THE AUTHORS OR CONTRIBUTORS BE
+ * LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+ * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
+ * OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR
+ * BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+ * WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE
+ * OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,
+ * EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ *
+ */`,
+    },
+];
 
 /** Code copied in src/profiler/viewer */
 const COPIED = [
@@ -131,6 +237,7 @@ const content =
     [
         '# Third party notices',
         'Amiga Assembly contains code of the projects below. File generated by `scripts/build/thirdPartyNotices.js`.',
+        ...TOOLS.map(section),
         ...COPIED.map(section),
         ...[...packages.values()].sort((a, b) => a.name.localeCompare(b.name, 'en')).map(section),
     ].join('\n\n') + '\n';
@@ -142,5 +249,5 @@ if (process.argv.includes('--check')) {
     }
 } else {
     fs.writeFileSync(OUTPUT, content);
-    console.log(`${COPIED.length} copied projects, ${packages.size} packages`);
+    console.log(`${TOOLS.length} tools, ${COPIED.length} copied projects, ${packages.size} packages`);
 }

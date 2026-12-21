@@ -626,6 +626,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
             return state;
         }
     };
+    // Node.js for the launchers of resources/bin (vc, vbccm68k, vasmm68k_mot, vlink) in the terminals and the tasks
+    context.environmentVariableCollection.description = "Runs vbcc, vasm and vlink with the Node.js of VS Code";
+    context.environmentVariableCollection.replace("AMIGA_ASSEMBLY_NODE", process.execPath);
     if (process.platform !== "win32") {
         const resourcesPath = state.getResourcesPath();
         const darwinDir = new FileProxy(vscode.Uri.file(path.join(resourcesPath, "bin/darwin")));

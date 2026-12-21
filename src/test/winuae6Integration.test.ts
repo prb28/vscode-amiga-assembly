@@ -5,6 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import * as vscode from 'vscode';
 import { DebugProtocol } from '@vscode/debugprotocol';
+import { ExecutorHelper } from '../execHelper';
 
 // Opt in with WINUAE6_BIN=<path of WinUAE 6.1 or later>. It uses the AROS ROM built in WinUAE.
 describe('WinUAE 6.1 integration', function () {
@@ -50,8 +51,14 @@ describe('WinUAE 6.1 integration', function () {
         program = path.join(dh0, 'program');
         source = path.join(directory, 'program.s');
         fs.writeFileSync(source, '    section code,code\nstart:\n    moveq #1,d0\n    addq.l #1,d0\n    addq.l #1,d0\nloop:\n    bra.s loop\n');
-        const assembler = process.env.VASM ?? path.resolve(__dirname, '../../resources/bin', process.platform, `vasmm68k_mot${process.platform === 'win32' ? '.exe' : ''}`);
-        execFileSync(assembler, ['-Fhunkexe', '-linedebug', '-o', program, source]);
+        const args = ['-Fhunkexe', '-linedebug', '-o', program, source];
+        if (process.env.VASM) {
+            execFileSync(process.env.VASM, args);
+        } else {
+            const vasm = ExecutorHelper.loadWasmTool(path.resolve(__dirname, '../../resources/wasm/vasmm68k_mot_wasm.js'));
+            const { exitCode, stderr } = await vasm.run(args);
+            expect(exitCode, stderr).to.equal(0);
+        }
         disposables.push(
             vscode.debug.registerDebugAdapterTrackerFactory('amiga-assembly', {
                 createDebugAdapterTracker(debugSession) {

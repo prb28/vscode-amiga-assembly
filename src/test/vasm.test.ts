@@ -37,7 +37,7 @@ describe("VASM Tests", function () {
   });
   context("VASMCompiler", function () {
     /** Configuration with a vasm executable */
-    const NATIVE_BUILD_CONFIGURATION = { ...VASMCompiler.DEFAULT_BUILD_CONFIGURATION, command: VASMCompiler.BUNDLED_EXECUTABLE };
+    const NATIVE_BUILD_CONFIGURATION = { ...VASMCompiler.DEFAULT_BUILD_CONFIGURATION, command: "/my/bin/vasmm68k_mot" };
     let compiler: VASMCompiler;
     let spiedCompiler: VASMCompiler;
     let executorCompiler: ExecutorHelper;
@@ -272,7 +272,7 @@ describe("VASM Tests", function () {
           resolve(document);
         })
       );
-      await compiler.buildWorkspace(undefined, NATIVE_BUILD_CONFIGURATION, { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: VLINKLinker.BUNDLED_EXECUTABLE });
+      await compiler.buildWorkspace(undefined, NATIVE_BUILD_CONFIGURATION, { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: "/my/bin/vlink" });
       verify(
         executorCompiler.runTool(
           anything(),
@@ -523,9 +523,11 @@ describe("VASM Tests", function () {
       expect(error.line).to.be.equal(1);
     });
   });
-  for (const engine of ["executable", "WebAssembly"]) {
+  for (const engine of ["launcher", "WebAssembly"]) {
     context(`Bundled vasm (${engine})`, function () {
-      const vasmPath = Path.resolve(__dirname, "../../resources/bin", process.platform, "vasmm68k_mot" + (process.platform === "win32" ? ".exe" : ""));
+      const vasmPath = Path.resolve(__dirname, "../../resources/bin", process.platform, "vasmm68k_mot" + (process.platform === "win32" ? ".cmd" : ""));
+      // As in the terminals of VS Code
+      const launcherEnv = { ...process.env, AMIGA_ASSEMBLY_NODE: process.execPath };
       const wasmModule = Path.resolve(__dirname, "../../resources", VASMCompiler.WASM_MODULE);
       let tempDir: string;
       /**
@@ -541,7 +543,7 @@ describe("VASM Tests", function () {
         if (engine === "WebAssembly") {
           return new ExecutorHelper().runWasmTool(wasmModule, args, tempDir, true, new VASMParser());
         }
-        return new ExecutorHelper().runTool(args, tempDir, "warning", true, vasmPath, undefined, true, new VASMParser());
+        return new ExecutorHelper().runTool(args, tempDir, "warning", true, vasmPath, launcherEnv, true, new VASMParser());
       }
       before(function () {
         // Automatically track and cleanup files at exit

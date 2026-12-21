@@ -161,27 +161,23 @@ describe("Executor Tests", function () {
         expect(ExecutorHelper.quoteForCmd('say "hi" now')).to.be.equal('"say ""hi"" now"');
     });
     it("Should build with vasm and vlink in a path with spaces and special characters", async () => {
-        const ext = process.platform === 'win32' ? '.exe' : '';
-        const binDir = Path.join(PROJECT_ROOT, 'resources', 'bin', process.platform);
+        const wasmDir = Path.join(PROJECT_ROOT, 'resources', 'wasm');
+        const env = { ...process.env, ELECTRON_RUN_AS_NODE: '1' };
         const root = fs.mkdtempSync(Path.join(os.tmpdir(), 'amiga-'));
         // A user directory like 'C:\Users\A. Nom' with characters interpreted by cmd.exe and sh
         const dir = Path.join(root, "A. Nom & O'Brien (x) %TEMP% $HOME");
         try {
-            fs.mkdirSync(Path.join(dir, 'bin'), { recursive: true });
-            for (const tool of ['vasmm68k_mot', 'vlink']) {
-                fs.copyFileSync(Path.join(binDir, tool + ext), Path.join(dir, 'bin', tool + ext));
-                fs.chmodSync(Path.join(dir, 'bin', tool + ext), 0o755);
-            }
+            fs.mkdirSync(dir, { recursive: true });
             const source = Path.join(dir, 'main file.s');
             fs.writeFileSync(source, ' section code,code\nstart:\n moveq #0,d0\n rts\n');
             const obj = Path.join(dir, 'main file.o');
             const exe = Path.join(dir, 'my prog');
             const ex = new ExecutorHelper();
-            // Command without extension, as in the default configuration ('${config:amiga-assembly.binDir}/vasmm68k_mot')
-            const vasmErrors = await ex.runTool(['-m68000', '-Fhunk', '-linedebug', '-I' + dir, '-o', obj, source], dir, 'warning', true, Path.join(dir, 'bin', 'vasmm68k_mot'), undefined, false, null);
+            // The tools are run in a process, as the executables set with 'command'
+            const vasmErrors = await ex.runTool([Path.join(wasmDir, 'vasmm68k_mot_wasm.js'), '-m68000', '-Fhunk', '-linedebug', '-I' + dir, '-o', obj, source], dir, 'warning', true, process.execPath, env, false, null);
             expect(vasmErrors).to.be.empty;
             expect(fs.existsSync(obj)).to.be.true;
-            const vlinkErrors = await ex.runTool(['-bamigahunk', '-Bstatic', '-o', exe, obj], dir, 'warning', true, Path.join(dir, 'bin', 'vlink'), undefined, false, null);
+            const vlinkErrors = await ex.runTool([Path.join(wasmDir, 'vlink_wasm.js'), '-bamigahunk', '-Bstatic', '-o', exe, obj], dir, 'warning', true, process.execPath, env, false, null);
             expect(vlinkErrors).to.be.empty;
             expect(fs.existsSync(exe)).to.be.true;
         } finally {
@@ -210,6 +206,31 @@ describe("Executor Tests", function () {
             expect(process.exitCode).to.be.oneOf([undefined, 0]);
         } finally {
             fs.rmSync(root, { recursive: true, force: true });
+        }
+    });
+    it("Should use the tools compiled to WebAssembly in place of the executables which were in the extension", () => {
+        for (const command of [undefined, '', ' ', '${config:amiga-assembly.binDir}/vlink', '${config:amiga-assembly.binDir}/vlink.exe',
+            Path.join(PROJECT_ROOT, 'resources', 'bin', process.platform, 'vlink')]) {
+            expect(ExecutorHelper.usesWasm(command, 'vlink'), `${command}`).to.be.true;
+        }
+        for (const command of ['vlink', '/usr/bin/vlink', 'C:\\vbcc\\bin\\vlink.exe', '${config:amiga-assembly.binDir}/vasmm68k_mot']) {
+            expect(ExecutorHelper.usesWasm(command, 'vlink'), command).to.be.false;
+        }
+    });
+    it("Should compile a C program with the vc launcher", async function () {
+        this.timeout(30000);
+        const dir = fs.mkdtempSync(Path.join(os.tmpdir(), 'amiga vc '));
+        try {
+            fs.writeFileSync(Path.join(dir, 'hello.c'), '#include <stdio.h>\nint main(void) { printf("hello\\n"); return 0; }\n');
+            const launcher = Path.join(PROJECT_ROOT, 'resources', 'bin', process.platform, process.platform === 'win32' ? 'vc.cmd' : 'vc');
+            const env: NodeJS.ProcessEnv = { ...process.env, AMIGA_ASSEMBLY_NODE: process.execPath };
+            delete env.VBCC;
+            for (const config of ['kick13', 'aos68k']) {
+                await new ExecutorHelper().runTool(['+' + config, '-o', config, 'hello.c'], dir, 'error', true, launcher, env, false, null);
+                expect(fs.readFileSync(Path.join(dir, config)).readUInt32BE(0)).to.be.equal(0x3f3);
+            }
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
         }
     });
     it("Should fail when the WebAssembly tool cannot be loaded", async () => {

@@ -24,7 +24,7 @@ describe("VLINK Tests", function () {
     });
     context("VLINKLinker", function () {
         /** Configuration with a vlink executable */
-        const NATIVE_BUILD_CONFIGURATION = { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: VLINKLinker.BUNDLED_EXECUTABLE };
+        const NATIVE_BUILD_CONFIGURATION = { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: "/my/bin/vlink" };
         let linker: VLINKLinker;
         let executor: ExecutorHelper;
         before(function () {
@@ -37,7 +37,7 @@ describe("VLINK Tests", function () {
         it("Should call the vlink compiled to WebAssembly by default", async function () {
             resetCalls(executor);
             const filesUri = [vscode.Uri.parse("file:///file1.s"), vscode.Uri.parse("file:///file2")];
-            for (const conf of [VLINKLinker.DEFAULT_BUILD_CONFIGURATION, VLINKLinker.DEFAULT_BUILD_CURRENT_FILE_CONFIGURATION, { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: "" }]) {
+            for (const conf of [VLINKLinker.DEFAULT_BUILD_CONFIGURATION, VLINKLinker.DEFAULT_BUILD_CURRENT_FILE_CONFIGURATION, { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, command: VLINKLinker.BUNDLED_EXECUTABLE }]) {
                 await linker.linkFiles(conf, filesUri, "myprog", undefined, vscode.Uri.parse("file:///workdir"), vscode.Uri.parse("file:///workdir/build"));
             }
             verify(executor.runTool(anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything(), anything())).never();

@@ -34,7 +34,7 @@ export class VASMCompiler {
   static readonly CONFIGURE_VASM_ERROR = new Error(
     "Please configure VASM compiler in the Workspace"
   );
-  /** vasm executable bundled with the extension (vbcc and the debugger run it) */
+  /** Launcher of the vasm compiled to WebAssembly, for the terminals and the makefiles */
   static readonly BUNDLED_EXECUTABLE = "${config:amiga-assembly.binDir}/vasmm68k_mot";
   /** Module of the vasm compiled to WebAssembly, in the resources folder */
   static readonly WASM_MODULE = path.join("wasm", "vasmm68k_mot_wasm.js");
@@ -452,11 +452,11 @@ export class VASMCompiler {
   }
 
   /**
-   * Checks if the vasm compiled to WebAssembly is used: when no command is set
+   * Checks if the vasm compiled to WebAssembly is used: when no command is set, or the one of the extension
    * @param conf Configuration
    */
   usesWasm(conf: VasmBuildProperties): boolean {
-    return !conf.command?.trim();
+    return ExecutorHelper.usesWasm(conf.command, "vasmm68k_mot");
   }
 
   /**

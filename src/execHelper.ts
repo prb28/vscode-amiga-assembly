@@ -6,6 +6,7 @@ import { ExtensionState } from './extension';
 import { workspace, Uri } from 'vscode';
 import * as winston from 'winston';
 import { SymbolFile } from './symbols';
+import { substituteVariables } from './configVariables';
 
 export class ICheckResult {
     file = "";
@@ -131,6 +132,22 @@ export class ExecutorHelper {
         winston.info([name, ...args].join(' '));
         winston.info(result.stdout + result.stderr);
         return result.stdout + result.stderr + '\n';
+    }
+
+    /**
+     * Checks if the tool compiled to WebAssembly is used: when no command is set, or when the command is the one
+     * of the binaries folder of the extension. The executables it had (written in many tasks.json) are replaced
+     * by launchers of the same WebAssembly tools, for the terminals and the makefiles.
+     * @param command Command set in the configuration
+     * @param tool Name of the tool
+     */
+    static usesWasm(command: string | undefined, tool: string): boolean {
+        if (!command?.trim()) {
+            return true;
+        }
+        const state = ExtensionState.getCurrent();
+        const file = substituteVariables(command, true, { extensionState: state }).trim().replace(/^"(.*)"$/, '$1').replace(/\.(exe|cmd)$/i, '');
+        return path.relative(path.join(state.getResourcesPath(), 'bin', process.platform, tool), file) === '';
     }
 
     private static readonly wasmTools = new Map<string, WasmTool>();

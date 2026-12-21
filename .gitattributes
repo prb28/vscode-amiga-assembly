@@ -1,0 +1,7 @@
+# Launchers of the tools compiled to WebAssembly: run by sh, or by cmd.exe
+resources/bin/*/vc text eol=lf
+resources/bin/*/vbccm68k text eol=lf
+resources/bin/*/vbccm68ks text eol=lf
+resources/bin/*/vasmm68k_mot text eol=lf
+resources/bin/*/vlink text eol=lf
+resources/bin/win32/*.cmd text eol=crlf
