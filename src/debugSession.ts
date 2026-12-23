@@ -20,7 +20,7 @@ import { parseHunksFromFile } from 'uae-dap/out/src/amigaHunkParser';
 import { parseVlinkMappingsFile } from 'uae-dap/out/src/vlinkMappingsParser';
 import { Threads } from 'uae-dap/out/src/hardware';
 import * as path from 'path';
-import { captureProfile, readMemory } from './profiler/capture';
+import { captureProfile, checkCpuCycles, readMemory } from './profiler/capture';
 import { ProfileBuilder, profileFiles } from './profiler/profileBuilder';
 import { PROFILE_REQUEST, ProfileRequestArguments } from './profiler/profileCommand';
 import { ProgramSymbols } from './profiler/programSymbols';
@@ -257,6 +257,7 @@ export class DebugSession extends Base {
             }
             try {
                 capture = await captureProfile(this.gdb, frames);
+                checkCpuCycles(capture);
                 const { segments } = new ProgramSymbols(hunks, capture.sections);
                 for (const { address, size, code } of segments) {
                     if (code && !capture.readMemory(address, size)) {

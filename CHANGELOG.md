@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-### [1.10.0] - pre-release
+### [1.10.1] - pre-release
 - Profiler: during a debug session, the commands `Amiga Assembly: Profile a frame` and `Profile several frames...` (also in the debug toolbar) show where the time of a frame goes: flame graph of the routines, cost of each instruction, use of the bus, blits, copper list, registers and memory. The costs are also shown in the source files. It works with the bundled WinUAE and FS-UAE, and with Copperline (shown by the profile viewer of VS Code; 1.4.0 or later recommended, older versions can capture fewer frames than asked); the official WinUAE 6.1 has no profiler
   - The time spent to wait for the blitter, or for the next frame, is separated from the work: these loops are found in any program, without any setting, and the time left in the frame is shown
   - The `Compare` tab shows the differences with an older profile, for each routine and each line
@@ -17,8 +17,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   - On Windows the launchers are `.cmd` files: replace `vc.exe` by `vc` in your makefiles (`vc.cmd` with a Unix shell like Git Bash)
   - The tasks with `"command": "${config:amiga-assembly.binDir}/vasmm68k_mot"` or `vlink` still work: they use the WebAssembly tools
   - The licenses of `vlink` and `vbcc` are in `THIRD_PARTY_NOTICES.md`
-- Choice of the Amiga to emulate, with the same setting for all the emulators: `"machine": { "model": "A500", "slowRam": "512K", "kickstart": "..." }` in the launch configuration. `slowRam` is `512K` or `0`, `kickstart` is optional. Only the Amiga 500 (OCS, PAL) is available for now; the options in `emulatorArgs` and `copperlineOptions` have priority, so the existing configurations are not changed
-  - The command `Amiga Assembly: Configure the Amiga machine` asks for the memory and the ROM, writes them in `launch.json`, and proposes to change the CPU of the build in `tasks.json` if it is not a 68000
+- Choice of the Amiga to emulate, with the same setting for all the emulators (bundled WinUAE and FS-UAE, WinUAE 6.1, Copperline): `"machine": { "model": "A1200" }` in the launch configuration ([Discussion #236](https://github.com/prb28/vscode-amiga-assembly/discussions/236))
+  - Models: Amiga 500, 500+, 600, 1200, 3000, 4000 and CD32, each with its standard configuration. Optional changes, as expansions would make them: `cpu` (68000 to 68060), `fpu`, `chipset` (an Amiga 500 with ECS), `chipRam`, `slowRam`, `fastRam`, `video` (`PAL` or `NTSC`) and `kickstart` (path of a ROM: by default, the free AROS ROM)
+  - The command `Amiga Assembly: Configure the Amiga machine` opens a view to choose it with pictures of the computers and check boxes for the expansions, the ROM and the CPU of the build: it writes the machine in `launch.json`, and `-m680x0` / `-m68882` in the vasm options of `tasks.json`. The launch configurations to change are chosen with check boxes, and the view shows those whose emulator options choose another machine
+  - The options in `emulatorArgs` and `copperlineOptions` have priority, so the existing configurations are not changed. When they choose a model or a configuration file, `machine` is not used
+  - The profiler of the bundled emulators needs a 68030 or older CPU: with a 68040 or 68060, a message explains it
+  - The bundled WinUAE needs a Kickstart 3.1 ROM for the CD32: it does not start it with AROS. The Amiga 1000 is not available: Copperline and FS-UAE need its boot ROM and a Kickstart disk
   - The launch configurations of the example workspace have this setting: with the bundled WinUAE, they were run with the more recent ECS Agnus
 - The example workspace starts with a menu of examples, to see how the Amiga works one part at a time: the Copper, the bitplanes, the sprites, the blitter, the CPU and the blitter in parallel, the audio DMA, then a complete demo. Each one has its own short source file (`example_*.s`), with comments that say what to look at in the `Inside the Amiga` view. Existing projects are not changed
 

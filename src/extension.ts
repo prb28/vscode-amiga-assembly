@@ -573,7 +573,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<any> {
     registerProfiler(context, new ProfileAnnotations());
     context.subscriptions.push(vscode.commands.registerCommand(CONFIGURE_MACHINE_COMMAND, async (root?: vscode.Uri) => {
         try {
-            await configureMachine(root);
+            await configureMachine(context.extensionUri, root);
         } catch (error) {
             vscode.window.showErrorMessage(error.message);
         }

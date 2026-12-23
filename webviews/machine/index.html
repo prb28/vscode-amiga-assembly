@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src {{cspSource}} data:; style-src {{cspSource}}; script-src 'nonce-{{nonce}}';" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="{{style}}" />
+    <title>Amiga machine</title>
+</head>
+<body>
+    <h1>Amiga machine</h1>
+    <p class="intro">Choose the Amiga your program runs on in <strong id="folder"></strong>. It is saved in <code>.vscode/launch.json</code> and works with every emulator: WinUAE, FS-UAE and Copperline.</p>
+    <div class="layout">
+        <main>
+            <h2><span class="step">1</span>Computer</h2>
+            <div id="models" class="models" role="radiogroup" aria-label="Amiga model"></div>
+            <p id="model-description" class="model-description"></p>
+
+            <h2><span class="step">2</span>Expansions</h2>
+            <p class="muted">Leave them unchecked for the standard computer.</p>
+            <div id="options"></div>
+
+            <h2><span class="step">3</span>System ROM (Kickstart)</h2>
+            <div class="choice">
+                <label><input type="checkbox" id="kickstart-own" /><span>Use my own Kickstart ROM</span></label>
+                <div class="hint">Unchecked: the emulator starts with a free replacement (AROS), enough for most programs that use the hardware. The Kickstart ROMs are under copyright: you need your own copy. <span id="kickstart-original"></span></div>
+                <div class="kickstart-file">
+                    <button type="button" class="secondary" id="kickstart-browse">Browse...</button>
+                    <span id="kickstart-path" class="path"></span>
+                </div>
+            </div>
+
+            <section id="build">
+                <h2><span class="step">4</span>Build</h2>
+                <div class="choice">
+                    <label><input type="checkbox" id="build-cpu" /><span id="build-label"></span></label>
+                    <div class="hint" id="build-hint"></div>
+                    <div class="hint">The assembler then accepts only the instructions of this CPU (in <code>.vscode/tasks.json</code>).</div>
+                </div>
+            </section>
+        </main>
+        <aside class="summary" aria-label="Your Amiga">
+            <h2>Your Amiga</h2>
+            <div id="summary-picture" class="summary-picture"></div>
+            <table id="summary-table"></table>
+            <h3>Launch configurations that use it</h3>
+            <ul id="emulators" class="emulators"></ul>
+            <ul id="warnings" class="warnings"></ul>
+            <div class="actions">
+                <button type="button" class="primary" id="apply">Save</button>
+                <button type="button" class="secondary" id="reset" title="Remove the expansions">Standard</button>
+                <button type="button" class="secondary" id="open-launch">Open launch.json</button>
+            </div>
+            <div id="status" class="status" role="status"></div>
+        </aside>
+    </div>
+    <script nonce="{{nonce}}" src="{{images}}"></script>
+    <script nonce="{{nonce}}" src="{{main}}"></script>
+</body>
+</html>

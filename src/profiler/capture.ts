@@ -13,6 +13,19 @@ const MEMORY_CHUNK_SIZE = 1024;
 /** Gives access to the protected method of the client */
 type GdbRequest = { request(text: string, expected: RegExp): Promise<string> };
 
+/**
+ * @throws an error for the user when the emulator did not count the cycles of the CPU
+ */
+export function checkCpuCycles(file: Pick<ProfileFile, 'frames'>): void {
+    if (!file.frames.some(({ samples }) => samples.some(({ cycles }) => cycles > 0))) {
+        throw new Error(
+            'The emulator did not count the cycles of the CPU: it only does it when the CPU is emulated cycle by cycle, ' +
+            "which is not possible with a 68040 or 68060. To profile, choose a 68030 or older 'cpu' in the 'machine' of the " +
+            'launch configuration, and remove the options of emulatorArgs that make the CPU faster.'
+        );
+    }
+}
+
 /** Packet asking for a capture */
 export function profilePacket(frames: number, outputFile: string): string {
     // The unwind file is empty: the calls are found with the trace of the instructions

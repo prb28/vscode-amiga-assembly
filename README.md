@@ -22,7 +22,7 @@ is still available. On Linux, the WinUAE AppImage needs glibc 2.38 or later (Ubu
 ## New in 1.10
 - Profiler: `Amiga Assembly: Profile a frame` shows, during a debug session, where the time of a frame goes: flame graph, cost of each instruction (also in the source files), bus usage, blits, copper list, registers and memory. Two profiles can be compared. Available with the bundled WinUAE and FS-UAE, and with Copperline (in the VS Code profile viewer)
 - `Inside the Amiga` view in the profiles of WinUAE and FS-UAE: a line of the screen in slow motion, to see what the CPU, the blitter, the Copper and the DMA do at the same time, and where the color of a pixel comes from
-- Choice of the Amiga to emulate with the same `machine` setting for all the emulators, and the command `Amiga Assembly: Configure the Amiga machine` (Amiga 500 only for now)
+- Choice of the Amiga to emulate (A500, A500+, A600, A1200, A3000, A4000, CD32, with their expansions) with the same `machine` setting for all the emulators, and a view to choose it: `Amiga Assembly: Configure the Amiga machine`
 - Example workspace with a menu of commented examples: Copper, bitplanes, sprites, blitter, CPU and blitter in parallel, audio, and a complete demo
 - Debugging with the official [WinUAE](https://www.winuae.net/) 6.1 or later on Windows, Linux and macOS (no profiler)
 - vasm, vlink and the adftools run inside VS Code, compiled to WebAssembly, as well as vbcc in the terminals

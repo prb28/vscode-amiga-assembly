@@ -4,7 +4,7 @@ import * as path from 'path';
 import { Uri } from 'vscode';
 import { Hunk, HunkType, MemoryType } from 'uae-dap/out/src/amigaHunkParser';
 import { CallNode, CallStackTracer, callTarget } from '../profiler/callStacks';
-import { profilePacket } from '../profiler/capture';
+import { checkCpuCycles, profilePacket } from '../profiler/capture';
 import { recoverMissingPcs } from '../profiler/pcRecovery';
 import { lineCostText, routineCostText } from '../profiler/profileAnnotations';
 import { FrameProfile, ProfileBuilder, profileFiles } from '../profiler/profileBuilder';
@@ -363,6 +363,12 @@ describe('Profiler', () => {
         it('Should reject an unknown format', () => {
             expect(() => new ProfileFile(captureFile([], 64))).to.throw(/Unsupported profile format/);
             expect(() => new ProfileFile(captureFile([], 58).subarray(0, 5000))).to.throw();
+        });
+        it('Should explain a capture without the cycles of the CPU', () => {
+            // What the emulators write for a 68040 or 68060
+            expect(() => checkCpuCycles(new ProfileFile(captureFile([], 58)))).to.throw(/68030 or older/);
+            expect(() => checkCpuCycles(new ProfileFile(captureFile([[0, 0, 100]], 70)))).to.throw(/68030 or older/);
+            checkCpuCycles(new ProfileFile(captureFile([[0, 4, 100]], 58)));
         });
         it('Should write a file for each frame', () => {
             const file = new ProfileFile(captureFile([[0, 4, 100]], 58));
