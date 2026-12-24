@@ -97,7 +97,20 @@
             "copperlineOptions": {
                 "factory": true
             },
-            //"emulatorBin": "${workspaceFolder}/emulator/copperline/copperline.exe",
+            // Path of Copperline: https://github.com/CopperlineHQ/Copperline
+            // Default installation paths: change them if Copperline is installed elsewhere,
+            // or remove them if copperline and copperline-ctl are on the PATH (Homebrew)
+            "windows": {
+                "emulatorBin": "${env:LOCALAPPDATA}/Programs/Copperline/copperline.exe"
+            },
+            "osx": {
+                "emulatorBin": "/Applications/Copperline.app/Contents/MacOS/copperline"
+            },
+            // The AppImage does not contain copperline-ctl: extract the "tools" archive of the same release beside it
+            "linux": {
+                "emulatorBin": "${userHome}/Applications/Copperline-1.5.0-x86_64.AppImage",
+                "copperlineAdapter": "${userHome}/Applications/Copperline-1.5.0-x86_64-tools/copperline-ctl"
+            },
             "preLaunchTask": "amigaassembly: build"
         },
         // The same program, started from a floppy without AmigaDOS: see trackloader/bootblock.s

@@ -29,7 +29,7 @@ jobs:
         os: [macos-latest, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
-      COPPERLINE_VERSION: 1.4.0
+      COPPERLINE_VERSION: 1.5.0
       WINUAE6_VERSION: 6.1.0
       WINUAE6_APPIMAGE_SHA256: a549c49e8f6dc3a0b83aab6fd34ae2a1b2b2cd4418fde782df285a624c3012b6
       WINUAE6_DMG_SHA256: 26d85b0d2e9e6b92bd7b3180ee038d9f23f699588eeb8649cb4c13258fb13ded
