@@ -7,6 +7,18 @@
   "uuid": "de8dd09c-dc33-41eb-83d4-4cc6ed720ad2",
   "patterns": [
     {
+      "comment": "address and bytes of an instruction",
+      "match": "^(0x[0-9A-Fa-f]+):\\s((?:[0-9A-Fa-f]{2}\\s)+)(?=\\s)",
+      "captures": {
+        "1": {
+          "name": "constant.numeric.hex.m68k"
+        },
+        "2": {
+          "name": "comment.block.memory"
+        }
+      }
+    },
+    {
       "name": "string.quoted.double.m68k",
       "match": "\"[^\"]*\""
     },

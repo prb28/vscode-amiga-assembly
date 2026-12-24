@@ -9,6 +9,10 @@ import { WorkspaceManager } from '../workspaceManager';
 import { ExtensionState } from '../extension';
 import { VASMCompiler } from '../vasm';
 import { VLINKLinker } from '../vlink';
+import { ADFTools } from '../adf';
+import { parse } from 'jsonc-parser';
+import { parseHunksFromFile } from 'uae-dap/out/src/amigaHunkParser';
+import * as fs from 'fs';
 chai.use(chaiAsPromised);
 
 describe("WorkspaceManager test", function () {
@@ -57,6 +61,29 @@ describe("WorkspaceManager test", function () {
                 { ...VLINKLinker.DEFAULT_BUILD_CONFIGURATION, exefilename: path.join("..", "uae", "dh0", "menu-test") });
             expect(await new FileProxy(Uri.file(program)).exists()).to.equal(true);
             expect(text).not.to.match(/warning|error/i);
+            // The floppy of the trackloader example, with the settings of its tasks
+            text = '';
+            const read = (name: string) => fs.readFileSync(path.join(tempDir, name));
+            const { tasks } = parse(read(path.join(".vscode", "tasks.json")).toString());
+            const task = (label: string) => tasks.find((t: { label: string }) => t.label === label);
+            const createAdf = task("trackloader: create ADF");
+            for (const label of createAdf.dependsOn) {
+                const { vasm, vlink } = task(label);
+                await state.getCompiler().buildWorkspace(output, vasm, vlink);
+            }
+            await new ADFTools().createBootableADFDisk(createAdf.adfgenerator, output, state.getCompiler());
+            expect(text).not.to.match(/warning|error/i);
+            const disk = read(path.join("build", "trackloader.adf"));
+            const code = read(path.join("build", "gencop.bin"));
+            expect(disk.subarray(0, 1024).equals(read(path.join("build", "bootblock.bb")))).to.equal(true);
+            expect(disk.subarray(1024, 1024 + code.length).equals(code)).to.equal(true);
+            // Size read by the boot block
+            const sectors = /^LOAD_SIZE\s*=\s*(\d+)\*512/m.exec(read(path.join("trackloader", "bootblock.s")).toString())?.[1];
+            expect(code.length).to.be.lessThan(Number(sectors) * 512);
+            // The debugger has one address: the executable must have a single hunk
+            const hunks = await parseHunksFromFile(path.join(tempDir, "build", "gencop"));
+            expect(hunks.length).to.equal(1);
+            expect(hunks[0].allocSize).to.equal(code.length);
         } finally {
             state.forceBuildDir(buildDir);
             if (workspaceRootDir) {

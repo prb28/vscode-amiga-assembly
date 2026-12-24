@@ -30,6 +30,7 @@ describe('WinUAE 6.1 debug configuration', () => {
 
     it('needs a program, and the path of WinUAE to launch it', () => {
         expect(() => resolve({ program: ' ' })).to.throw('needs a program');
+        expect(resolve({ program: undefined, floppy: 'disk.adf' })).to.include({ floppy: 'disk.adf' });
         expect(() => resolve({ emulatorBin: undefined })).to.throw("'emulatorBin'");
         expect(() => resolve({ request: 'attach', emulatorBin: undefined })).not.to.throw();
     });

@@ -244,6 +244,9 @@ export class DebugSession extends Base {
         if (this.profiling) {
             throw new Error('A profile is already being captured.');
         }
+        if (!this.program && !this.mappings) {
+            throw new Error('The profiler needs the program: it is not available for a floppy without its sources.');
+        }
         this.profiling = true;
         const resume = this.running;
         try {

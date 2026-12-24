@@ -7,23 +7,37 @@ import { ExtensionState } from "./extension";
 import { substituteVariables } from "./configVariables";
 
 /**
+ * File written on the sectors of the disk, without file system
+ */
+export interface AdfRawFile {
+    file: string;
+    /** Position on the disk in bytes: the first track after the boot block is at 1024 */
+    offset: number;
+}
+
+/**
  * Definition of the adf properties
  */
 export interface AdfGeneratorProperties {
     /** Directory of the adftools executables. If not set, the adftools compiled to WebAssembly bundled with the extension are used */
     ADFToolsParentDir?: string;
-    sourceRootDir: string;
+    /** Directory of the files to copy: not needed with rawFiles */
+    sourceRootDir?: string;
     outputADFFile: string;
-    includes: string;
-    excludes: string;
+    includes?: string;
+    excludes?: string;
     adfCreateOptions: Array<string>;
     bootBlockSourceFile?: string;
+    /** Files read by the boot block or the program without AmigaDOS (trackloader) */
+    rawFiles?: Array<AdfRawFile>;
 }
 
 /**
  * Class to Generate an ADF file
  */
 export class ADFTools {
+    /** Size of the boot block, at the start of the disk */
+    static readonly BOOT_BLOCK_SIZE = 1024;
     static readonly DEFAULT_BUILD_CONFIGURATION = <AdfGeneratorProperties>{
         sourceRootDir: "uae/dh0",
         outputADFFile: "./build/disk.adf",
@@ -80,20 +94,67 @@ export class ADFTools {
         const state = ExtensionState.getCurrent();
         this.setToolsRootPath(conf.ADFToolsParentDir);
         const filename = substituteVariables(conf.outputADFFile, true, { extensionState: state });
-        let rootSourceDir: string;
+        let rootSourceDir = "";
         if (conf.sourceRootDir) {
             rootSourceDir = substituteVariables(conf.sourceRootDir, true, { extensionState: state });
-        } else {
+        } else if (!conf.rawFiles?.length) {
             throw new Error("Please configure de sourceRootDir of the ADF file generator");
         }
-        const includes = substituteVariables(conf.includes, true, { extensionState: state });
-        const excludes = substituteVariables(conf.excludes, true, { extensionState: state });
+        const includes = substituteVariables(conf.includes ?? "**/*", true, { extensionState: state });
+        const excludes = substituteVariables(conf.excludes ?? "**/.*", true, { extensionState: state });
         const adfCreateOptions = conf.adfCreateOptions.map(a => substituteVariables(a, true, { extensionState: state }));
         let bootBlockSourceFileName;
         if (conf.bootBlockSourceFile) {
             bootBlockSourceFileName = substituteVariables(conf.bootBlockSourceFile, true, { extensionState: state });
         }
         await this.createBootableADFDiskFromDir(filename, rootSourceDir, includes, excludes, adfCreateOptions, bootBlockSourceFileName, logEmitter, compiler, cancellationToken);
+        if (conf.rawFiles?.length) {
+            const rawFiles = conf.rawFiles.map(({ file, offset }) => ({ file: substituteVariables(file, true, { extensionState: state }), offset }));
+            await this.writeRawFiles(filename, rawFiles, logEmitter);
+        }
+    }
+
+    /**
+     * Writes files on the sectors of the disk, without file system: AmigaDOS does not see them,
+     * and they replace what is at this position.
+     * @param filename Filename of the adf disk file
+     * @param rawFiles Files and their position
+     * @param logEmitter Log emitter
+     */
+    public async writeRawFiles(filename: string, rawFiles: Array<AdfRawFile>, logEmitter?: EventEmitter<string>): Promise<void> {
+        const diskFile = this.getFile(filename);
+        const disk = Buffer.from(await diskFile.readFile());
+        const written: Array<{ file: string, start: number, end: number }> = [];
+        for (const { file, offset } of rawFiles) {
+            if (!Number.isInteger(offset) || offset < ADFTools.BOOT_BLOCK_SIZE) {
+                throw new Error(`Invalid offset '${offset}' of the raw file '${file}': the first position after the boot block is ${ADFTools.BOOT_BLOCK_SIZE}`);
+            }
+            const rawFile = this.getFile(file);
+            if (!await rawFile.exists()) {
+                throw new Error(`Raw file '${file}' not found`);
+            }
+            const data = Buffer.from(await rawFile.readFile());
+            const end = offset + data.length;
+            if (end > disk.length) {
+                throw new Error(`The raw file '${file}' is too big: it ends at ${end} and the size of the disk is ${disk.length}`);
+            }
+            const other = written.find(w => offset < w.end && end > w.start);
+            if (other) {
+                throw new Error(`The raw files '${other.file}' and '${file}' overlap on the disk`);
+            }
+            logEmitter?.fire(`Writing ${file} at ${offset}, ${data.length} bytes\r\n`);
+            data.copy(disk, offset);
+            written.push({ file, start: offset, end });
+        }
+        await diskFile.writeFile(disk);
+    }
+
+    /**
+     * File with an absolute path, or a path relative to the workspace as for the adftools
+     */
+    private getFile(filename: string): FileProxy {
+        const root = this.getWorkspaceRootDir()?.fsPath;
+        return new FileProxy(Uri.file(path.isAbsolute(filename) || !root ? filename : path.join(root, filename)));
     }
 
     /**

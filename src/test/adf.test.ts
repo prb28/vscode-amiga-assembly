@@ -99,6 +99,33 @@ describe("ADFTools test", function () {
         expect(disk.includes(fs.readFileSync(path.join(adfRootDir, "s", "Startup-Sequence")))).to.be.true;
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
+    it("Should write raw files on the sectors of the disk", async function () {
+        const tempDir = temp.mkdirSync("adf-raw");
+        const conf = (...rawFiles: { file: string, offset: number }[]) =>
+            ({ outputADFFile: path.join(tempDir, "raw.adf"), adfCreateOptions: ["--label=RAW"], rawFiles });
+        const first = path.join(tempDir, "first.bin");
+        const second = path.join(tempDir, "second.bin");
+        fs.writeFileSync(first, Buffer.alloc(600, 0x11));
+        fs.writeFileSync(second, Buffer.alloc(100, 0x22));
+        const adfTools = new ADFTools();
+        await adfTools.createBootableADFDisk(conf({ file: first, offset: 1024 }, { file: second, offset: 901020 }));
+        const disk = fs.readFileSync(path.join(tempDir, "raw.adf"));
+        expect(disk.length).to.be.equal(901120);
+        expect(disk.toString("latin1", 0, 3)).to.be.equal("DOS");
+        expect(disk.subarray(1024, 1624).equals(fs.readFileSync(first))).to.be.true;
+        expect(disk[1624]).to.be.equal(0);
+        expect(disk.subarray(901020).equals(fs.readFileSync(second))).to.be.true;
+        for (const [files, message] of <[{ file: string, offset: number }[], string][]>[
+            [[{ file: first, offset: 512 }], "Invalid offset"],
+            [[{ file: first, offset: 901000 }], "too big"],
+            [[{ file: first + "x", offset: 1024 }], "not found"],
+            [[{ file: first, offset: 1024 }, { file: second, offset: 1600 }], "overlap"]
+        ]) {
+            await expect(adfTools.createBootableADFDisk(conf(...files))).to.be.rejectedWith(message);
+        }
+        await expect(adfTools.createBootableADFDisk(conf())).to.be.rejectedWith("sourceRootDir");
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
     it("Should fail when a tool compiled to WebAssembly fails", async function () {
         const tempDir = temp.mkdirSync("adf-wasm-error");
         // the parent directory of the disk does not exist

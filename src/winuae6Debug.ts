@@ -18,8 +18,9 @@ export class WinUae6ConfigurationProvider implements vscode.DebugConfigurationPr
         if (config.emulatorType !== 'winuae6') {
             return config;
         }
-        if (typeof config.program !== 'string' || !config.program.trim()) {
-            throw new Error('WinUAE needs a program: the local Amiga executable.');
+        // The code of a floppy can be disassembled without its program
+        if (!config.floppy && (typeof config.program !== 'string' || !config.program.trim())) {
+            throw new Error('WinUAE needs a program (the local Amiga executable) or a floppy.');
         }
         if (config.request === 'launch' && !config.emulatorBin) {
             throw new Error(

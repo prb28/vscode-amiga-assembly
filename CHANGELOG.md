@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
+### [1.10.2] - pre-release
+- Debugging of a program started from a floppy without AmigaDOS (trackloader), with the bundled WinUAE and FS-UAE, and WinUAE 6.1: `floppy` is the disk image to boot from, and `segments` the addresses where the program is loaded
+  - Without its sources, only `floppy` is needed: the code is disassembled, from the boot block with `stopOnEntry`, from the address given in `entryPoint`, or where the program is when it is paused
+- Debug: the disassembled files (`.dbgasm`) show the bytes of the instructions
+- ADF generation: `rawFiles` writes files on the sectors of the disk, without file system, for the programs loaded by their boot block. `sourceRootDir` is not needed with it
+- The example workspace can be started from a floppy without AmigaDOS: its boot block is in `trackloader`, with the task `trackloader: create ADF` and the launch configurations `WinUAE Trackloader Debug` and `FS-UAE Trackloader Debug`
+
 ### [1.10.1] - pre-release
 - Profiler: during a debug session, the commands `Amiga Assembly: Profile a frame` and `Profile several frames...` (also in the debug toolbar) show where the time of a frame goes: flame graph of the routines, cost of each instruction, use of the bus, blits, copper list, registers and memory. The costs are also shown in the source files. It works with the bundled WinUAE and FS-UAE, and with Copperline (shown by the profile viewer of VS Code; 1.4.0 or later recommended, older versions can capture fewer frames than asked); the official WinUAE 6.1 has no profiler
   - The time spent to wait for the blitter, or for the next frame, is separated from the work: these loops are found in any program, without any setting, and the time left in the frame is shown

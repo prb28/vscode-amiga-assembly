@@ -224,7 +224,7 @@ describe('Configure the machine in the files of the project', () => {
         }
         expect(result.overridden).to.deep.equal([]);
         expect(currentMachine(result.text)).to.deep.equal(machine);
-        expect(launchEmulators(text).map((e) => e.type)).to.deep.equal(['winuae', 'winuae6', 'fs-uae', 'copperline']);
+        expect(launchEmulators(text).map((e) => e.type)).to.deep.equal(['winuae', 'winuae6', 'fs-uae', 'copperline', 'winuae', 'fs-uae']);
     });
 
     it('adds the machine to a configuration, also with trailing commas', () => {

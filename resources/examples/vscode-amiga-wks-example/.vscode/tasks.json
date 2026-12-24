@@ -83,6 +83,93 @@
 			"dependsOn": "amigaassembly: build",
 			"isBackground": true,
 			"problemMatcher": []
+		},
+		// The same program, started from a floppy without AmigaDOS: see trackloader/bootblock.s
+		{
+			"type": "amigaassembly",
+			"vasm": {
+				"enabled": true,
+				"args": [
+					"-m68000",
+					"-Fhunk",
+					"-linedebug"
+				]
+			},
+			"vlink": {
+				"enabled": true,
+				"includes": "*.{s,S,asm,ASM}",
+				"excludes": "",
+				"exefilename": "gencop",
+				"entrypoint": "gencop.s",
+				"createStartupSequence": false,
+				"args": [
+					"-bamigahunk",
+					"-Bstatic",
+					// A single hunk: the debugger only needs the address where it is loaded
+					"-mall",
+					"-w"
+				]
+			},
+			"problemMatcher": [
+				"$vasm",
+				"$vlink"
+			],
+			"label": "trackloader: build executable"
+		},
+		{
+			"type": "amigaassembly",
+			"vasm": {
+				"enabled": true,
+				"args": [
+					"-m68000",
+					"-Fhunk",
+					"-linedebug"
+				]
+			},
+			"vlink": {
+				"enabled": true,
+				"includes": "*.{s,S,asm,ASM}",
+				"excludes": "",
+				"exefilename": "gencop.bin",
+				"entrypoint": "gencop.s",
+				"createStartupSequence": false,
+				"args": [
+					"-brawbin1",
+					"-T",
+					"trackloader/raw.ld",
+					"-w"
+				]
+			},
+			"problemMatcher": [
+				"$vasm",
+				"$vlink"
+			],
+			"label": "trackloader: build raw binary"
+		},
+		{
+			"type": "amigaassembly",
+			"adfgenerator": {
+				"outputADFFile": "build/trackloader.adf",
+				"adfCreateOptions": [
+					"--label=TRACKLOADER"
+				],
+				"bootBlockSourceFile": "trackloader/bootblock.s",
+				// Written on the sectors after the boot block, where bootblock.s reads it
+				"rawFiles": [
+					{
+						"file": "build/gencop.bin",
+						"offset": 1024
+					}
+				]
+			},
+			// The two builds write the same object file: one after the other
+			"dependsOn": [
+				"trackloader: build executable",
+				"trackloader: build raw binary"
+			],
+			"dependsOrder": "sequence",
+			"problemMatcher": [],
+			"label": "trackloader: create ADF"
 		}
 	]
 }

@@ -11,7 +11,8 @@
             "emulatorType": "winuae",
             "machine": {
                 "model": "A500",
-                "slowRam": "0"
+                "slowRam": "0",
+                "fastRam": "1M"
             },
             "emulatorArgs": [
                 "-s",
@@ -29,7 +30,8 @@
             "emulatorType": "winuae6",
             "machine": {
                 "model": "A500",
-                "slowRam": "0"
+                "slowRam": "0",
+                "fastRam": "1M"
             },
             // Path of the official WinUAE 6.1 or later: https://www.winuae.net
             // Default installation paths: change them if WinUAE is installed elsewhere
@@ -71,7 +73,8 @@
             "emulatorType": "fs-uae",
             "machine": {
                 "model": "A500",
-                "slowRam": "0"
+                "slowRam": "0",
+                "fastRam": "1M"
             },
             "emulatorArgs": [
                 "--hard_drive_0=${workspaceFolder}/uae/dh0",
@@ -86,7 +89,8 @@
             "emulatorType": "copperline",
             "machine": {
                 "model": "A500",
-                "slowRam": "0"
+                "slowRam": "0",
+                "fastRam": "1M"
             },
             "program": "${workspaceFolder}/uae/dh0/gencop",
             "stopOnEntry": true,
@@ -95,6 +99,50 @@
             },
             //"emulatorBin": "${workspaceFolder}/emulator/copperline/copperline.exe",
             "preLaunchTask": "amigaassembly: build"
+        },
+        // The same program, started from a floppy without AmigaDOS: see trackloader/bootblock.s
+        {
+            "type": "amiga-assembly",
+            "request": "launch",
+            "name": "WinUAE Trackloader Debug",
+            "stopOnEntry": true,
+            // Not run: it gives the symbols and the lines of the program loaded from the floppy
+            "program": "${workspaceFolder}/build/gencop",
+            "floppy": "${workspaceFolder}/build/trackloader.adf",
+            // Address where the boot block loads it
+            "segments": [
+                "0x40000"
+            ],
+            "emulatorType": "winuae",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0",
+                "fastRam": "1M"
+            },
+            "preLaunchTask": "trackloader: create ADF"
+        },
+        {
+            "type": "amiga-assembly",
+            "request": "launch",
+            "name": "FS-UAE Trackloader Debug",
+            "stopOnEntry": true,
+            // Not run: it gives the symbols and the lines of the program loaded from the floppy
+            "program": "${workspaceFolder}/build/gencop",
+            "floppy": "${workspaceFolder}/build/trackloader.adf",
+            // Address where the boot block loads it
+            "segments": [
+                "0x40000"
+            ],
+            "emulatorType": "fs-uae",
+            "machine": {
+                "model": "A500",
+                "slowRam": "0",
+                "fastRam": "1M"
+            },
+            "emulatorArgs": [
+                "--automatic_input_grab=0"
+            ],
+            "preLaunchTask": "trackloader: create ADF"
         }
     ]
 }
