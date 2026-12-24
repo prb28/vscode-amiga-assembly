@@ -1505,7 +1505,7 @@
 		"@vscode/debugprotocol": "^1.68.0",
 		"glob": "^14.0.2",
 		"jsonc-parser": "^3.3.1",
-		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.7/uae-dap-1.2.0-winuae6.7.tgz",
+		"uae-dap": "https://github.com/prb28/uae-dap/releases/download/v1.2.0-winuae6.8/uae-dap-1.2.0-winuae6.8.tgz",
 		"winston": "^3.19.0",
 		"winston-transport": "^4.9.0"
 	},
