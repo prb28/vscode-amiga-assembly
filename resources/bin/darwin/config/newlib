@@ -12,10 +12,10 @@
 -iscv=vscppc %s %s
 -rm=rm -f %s
 -rmv=rm %s
--ld=vlink -belf32ppcbe -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -Tbin/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib bin/sdk/OS4/Local/newlib/lib/startup.o %s %s -lvbcc -lc -o %s
--l2=vlink -belf32ppcbe -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -Tbin/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib %s %s -o %s
--ldv=vlink -belf32ppcbe -t -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -Tbin/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib bin/sdk/OS4/Local/newlib/lib/startup.o %s %s -lvbcc -lc -o %s
--l2v=vlink -belf32ppcbe -t -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -Tbin/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib %s %s -o %s
+-ld=vlink -belf32ppcbe -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -T$VBCC/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib bin/sdk/OS4/Local/newlib/lib/startup.o %s %s -lvbcc -lc -o %s
+-l2=vlink -belf32ppcbe -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -T$VBCC/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib %s %s -o %s
+-ldv=vlink -belf32ppcbe -t -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -T$VBCC/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib bin/sdk/OS4/Local/newlib/lib/startup.o %s %s -lvbcc -lc -o %s
+-l2v=vlink -belf32ppcbe -t -q -n -Cvbccelf -P_start -nostdlib -fixunnamed -interp "vbcc0.9" -T$VBCC/targets/ppc-amigaos/lib/script -Lbin/sdk/OS4/Local/newlib/lib %s %s -o %s
 -ldnodb=-s -x
 -ldstatic=-Bstatic
 -ul=-l%s

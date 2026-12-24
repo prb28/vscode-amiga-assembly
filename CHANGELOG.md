@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
   - Without its sources, only `floppy` is needed: the code is disassembled, from the boot block with `stopOnEntry`, from the address given in `entryPoint`, or where the program is when it is paused
 - Debug: the disassembled files (`.dbgasm`) show the bytes of the instructions
 - ADF generation: `rawFiles` writes files on the sectors of the disk, without file system, for the programs loaded by their boot block. `sourceRootDir` is not needed with it
+- macOS: `vc` finds the includes and libraries of vbcc whatever the current directory (`file 'stdio.h' not found`)
 - The example workspace can be started from a floppy without AmigaDOS: its boot block is in `trackloader`, with the task `trackloader: create ADF` and the launch configurations `WinUAE Trackloader Debug` and `FS-UAE Trackloader Debug`
 
 ### [1.10.1] - pre-release
